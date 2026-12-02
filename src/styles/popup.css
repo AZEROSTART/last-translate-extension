@@ -8,178 +8,111 @@
 :root[data-theme="quantum"][data-theme-mode="light"] {
   color-scheme: light;
 
-  /* Warm paper + vermillion + ink: the illustration's palette, reused by the
-     whole settings surface so the hero and the cards read as one sheet. */
-  --ilmt-bg: #f2e4cd;
-  --ilmt-panel: #fbf3e3;
-  --ilmt-panel-2: #f7ecd8;
-  --ilmt-glass: rgba(255, 250, 240, 0.94);
-  --ilmt-accent: #bf4a33;
-  --ilmt-accent-2: #d99a3e;
-  --ilmt-text: #3d3028;
-  --ilmt-muted: #8a7560;
-  --ilmt-border: rgba(126, 86, 56, 0.3);
-  --ilmt-border-soft: rgba(126, 86, 56, 0.16);
-  --ilmt-input: #fffdf6;
-  --ilmt-danger: #ae392c;
-  --ilmt-success: #4f7a45;
-  --ilmt-glow: 0 6px 18px -10px rgba(154, 74, 43, 0.45);
+  --ilmt-bg: #f6f5f2;
+  --ilmt-panel: #ffffff;
+  --ilmt-panel-2: #f0eee9;
+  --ilmt-glass: rgba(255, 255, 255, 0.94);
+  --ilmt-accent: #c24932;
+  --ilmt-accent-hover: #ab3d28;
+  --ilmt-accent-soft: rgba(194, 73, 50, 0.1);
+  --ilmt-accent-2: #d98c36;
+  --ilmt-text: #1c1917;
+  --ilmt-muted: #6b6560;
+  --ilmt-border: rgba(28, 25, 23, 0.16);
+  --ilmt-border-soft: rgba(28, 25, 23, 0.09);
+  --ilmt-input: #ffffff;
+  --ilmt-danger: #c4362c;
+  --ilmt-success: #2f7a44;
   --ilmt-radius: 10px;
   --ilmt-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* 材质：壁纸上的暖色纸片，所有设置面板共用 */
-  --ilmt-radius-sheet: 16px;
-  --ilmt-radius-control: 10px;
-  --ilmt-surface: #fbf3e3;
-  --ilmt-surface-open: #fffaf0;
-  --ilmt-surface-row: rgba(178, 132, 92, 0.09);
-  --ilmt-rim: rgba(255, 255, 255, 0.72);
-  --ilmt-sheet-shadow:
-    inset 0 1px 0 var(--ilmt-rim),
-    0 1px 2px rgba(92, 61, 40, 0.06),
-    0 10px 24px -20px rgba(92, 61, 40, 0.4);
+  --ilmt-radius-sheet: 12px;
+  --ilmt-radius-control: 8px;
+  --ilmt-surface: #ffffff;
+  --ilmt-surface-open: #ffffff;
+  --ilmt-surface-row: #f7f6f3;
+  --ilmt-sheet-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
   --ilmt-sheet-shadow-open:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 1px 2px rgba(92, 61, 40, 0.07),
-    0 14px 30px -22px rgba(92, 61, 40, 0.5);
-  --ilmt-blur: none;
+    0 1px 3px rgba(28, 25, 23, 0.06),
+    0 6px 16px -10px rgba(28, 25, 23, 0.14);
   --ilmt-press: 0.99;
-
-  /* The popup's wallpaper: warm parchment with a faint washi dot grid. */
-  --ilmt-popup-wallpaper:
-    radial-gradient(circle at 1px 1px, rgba(120, 82, 58, 0.07) 1px, transparent 0) 0 0 / 20px 20px,
-    radial-gradient(120% 55% at 100% 0%, rgba(224, 166, 100, 0.22), transparent 62%),
-    radial-gradient(90% 60% at 0% 100%, rgba(191, 74, 51, 0.1), transparent 68%),
-    linear-gradient(180deg, #f8eedc, #f2e4cd 58%, #ecdcbf);
 }
 
-/* Warm ink: the same parchment surface, lit from the other side. */
 :root[data-theme="quantum"][data-theme-mode="dark"] {
   color-scheme: dark;
-  --ilmt-bg: #171311;
-  --ilmt-panel: #211b18;
-  --ilmt-panel-2: #28211d;
-  --ilmt-glass: rgba(33, 27, 24, 0.95);
-  --ilmt-accent: #e06b52;
+
+  --ilmt-bg: #141517;
+  --ilmt-panel: #1c1e22;
+  --ilmt-panel-2: #24272c;
+  --ilmt-glass: rgba(28, 30, 34, 0.96);
+  --ilmt-accent: #e26d54;
+  --ilmt-accent-hover: #ea7d66;
+  --ilmt-accent-soft: rgba(226, 109, 84, 0.14);
   --ilmt-accent-2: #e8a05f;
-  --ilmt-text: #f3e9dc;
-  --ilmt-muted: #b5a392;
-  --ilmt-border: #3a3029;
-  --ilmt-border-soft: #2e2621;
-  --ilmt-input: #14100e;
+  --ilmt-text: #f1f3f5;
+  --ilmt-muted: #9aa0a8;
+  --ilmt-border: rgba(255, 255, 255, 0.14);
+  --ilmt-border-soft: rgba(255, 255, 255, 0.08);
+  --ilmt-input: #141619;
   --ilmt-danger: #f27469;
-  --ilmt-success: #82c278;
-  --ilmt-surface: #211b18;
-  --ilmt-surface-open: #2a221e;
-  --ilmt-surface-row: rgba(255, 255, 255, 0.05);
-  --ilmt-rim: rgba(255, 255, 255, 0.08);
-  --ilmt-sheet-shadow:
-    inset 0 1px 0 var(--ilmt-rim),
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 10px 24px -20px rgba(0, 0, 0, 0.75);
+  --ilmt-success: #6bc482;
+
+  --ilmt-surface: #1c1e22;
+  --ilmt-surface-open: #202328;
+  --ilmt-surface-row: rgba(255, 255, 255, 0.04);
+  --ilmt-sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   --ilmt-sheet-shadow-open:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 2px 4px rgba(0, 0, 0, 0.4),
-    0 14px 30px -22px rgba(0, 0, 0, 0.8);
-  --ilmt-popup-wallpaper:
-    radial-gradient(circle at 1px 1px, rgba(243, 233, 220, 0.05) 1px, transparent 0) 0 0 / 20px 20px,
-    radial-gradient(120% 55% at 100% 0%, rgba(224, 107, 82, 0.16), transparent 62%),
-    radial-gradient(90% 60% at 0% 100%, rgba(232, 160, 95, 0.08), transparent 68%),
-    linear-gradient(180deg, #1c1714, #171311 58%, #120f0d);
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 8px 20px -12px rgba(0, 0, 0, 0.55);
 }
 
 html,
 body {
-  background: transparent;
-}
-
-:root[data-theme="quantum"] body {
+  margin: 0;
+  padding: 0;
   background: var(--ilmt-bg);
   color: var(--ilmt-text);
 }
 
+/* Spacious desktop popup canvas (uses Chrome's full 600px height cap). */
 body {
-  margin: 0;
-  width: 320px;
+  width: 540px;
+  height: 600px;
   min-width: 0;
-  overflow-x: hidden;
-  font: 12.5px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+  overflow: hidden;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  color: var(--ilmt-text, #3d3028);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/*
- * The wallpaper, not a card: `#root` gives the paper sheets something to sit
- * on. The hero illustration is the top edge of the sheet.
- */
 #root {
   position: relative;
   width: 100%;
-  min-height: 420px;
-  /* Chrome caps a popup at 600px: follow the window so the footer pins and the
-     sections scroll inside the sheet instead of the whole popup scrolling. */
+  height: 100%;
   max-height: min(600px, 100vh);
   display: flex;
   flex-direction: column;
-  padding: 12px;
   overflow: hidden;
-  background: var(--ilmt-popup-wallpaper);
-}
-
-/* A 1px rim so the window edge is a surface, not a cut. */
-#root::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
-}
-
-/* --- hero illustration --- */
-
-.popup-hero {
-  flex: 0 0 auto;
-  width: 100%;
-  aspect-ratio: 704 / 220;
-  margin-bottom: 10px;
-  border: 1px solid rgba(126, 86, 56, 0.24);
-  border-radius: 14px;
-  background: #e8d8bd url("/popup-hero.webp") center / cover no-repeat;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
-    0 10px 22px -18px rgba(80, 50, 30, 0.85);
+  background: var(--ilmt-bg);
 }
 
 body.page-mode {
   width: 100%;
+  height: auto;
+  min-height: 100vh;
   overflow-x: hidden;
-}
-
-/* Page mode is the same sheets on the same wallpaper, just a wider column. */
-:root[data-theme="quantum"] body.page-mode {
-  background: var(--ilmt-popup-wallpaper);
+  overflow-y: auto;
 }
 
 body.page-mode #root {
-  width: min(560px, 100%);
-  margin: 0 auto;
+  width: min(760px, 100%);
+  height: auto;
   min-height: 100vh;
   max-height: none;
-  padding: 20px;
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
+  margin: 0 auto;
+  padding: 16px 24px 28px;
   overflow: visible;
-}
-
-body.page-mode #root::after {
-  display: none;
-}
-
-body.page-mode .popup-hero {
-  margin-bottom: 14px;
 }
 
 /* --- header --- */
@@ -187,120 +120,178 @@ body.page-mode .popup-hero {
 .popup-header {
   display: flex;
   align-items: center;
-  gap: 9px;
+  justify-content: space-between;
+  gap: 10px;
   flex: 0 0 auto;
-  padding: 2px 2px 12px;
+  min-height: 48px;
+  padding: 9px 14px;
+  background: var(--ilmt-panel);
+  border-bottom: 1px solid var(--ilmt-border-soft);
 }
 
-/* A red seal with a paper-white character, not a button. */
+body.page-mode .popup-header {
+  padding: 0 2px 14px;
+  margin-bottom: 14px;
+  background: transparent;
+}
+
+.popup-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
 .popup-logo {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 7px;
-  background: linear-gradient(150deg, #cf6247, #b13f2b);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 4px 10px -6px rgba(154, 74, 43, 0.7);
+  background: var(--ilmt-accent);
   flex: 0 0 auto;
 }
 
 .popup-logo::before {
   content: "译";
-  color: #fff7e8;
-  font: 11px/1 "Songti SC", "Noto Serif SC", "STSong", serif;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .popup-title {
   margin: 0;
-  color: #3a2b22;
-  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  color: var(--ilmt-text);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   white-space: nowrap;
 }
 
-/* A thin brush stroke running out from the title. */
-.popup-header::after {
-  content: "";
-  flex: 1 1 auto;
-  min-width: 12px;
-  height: 1px;
-  margin-left: 3px;
-  background: linear-gradient(90deg, rgba(191, 74, 51, 0.55), rgba(191, 74, 51, 0));
+.popup-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
 }
 
-/* A broken shortcut or a host without content scripts would otherwise look
-   exactly like a feature that disappeared. */
+.popup-review-entry {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(194, 73, 50, 0.28);
+  border-radius: 999px;
+  background: var(--ilmt-accent-soft);
+  color: var(--ilmt-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.popup-review-entry:hover {
+  border-color: rgba(194, 73, 50, 0.45);
+  background: rgba(194, 73, 50, 0.16);
+}
+
+.popup-expand-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--ilmt-border-soft);
+  background: transparent;
+  color: var(--ilmt-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.popup-expand-btn:hover:not(:disabled) {
+  color: var(--ilmt-text);
+  background: var(--ilmt-panel-2);
+  border-color: var(--ilmt-border);
+}
+
+/* --- host warning --- */
+
 .popup-host-warning {
-  margin: 0 2px 10px;
-  padding: 8px 10px;
+  flex: 0 0 auto;
+  margin: 10px 14px 0;
+  padding: 8px 11px;
   border: 1px solid var(--ilmt-border-soft);
   border-left: 3px solid var(--ilmt-accent);
-  border-radius: 6px;
-  background: var(--ilmt-panel-2);
+  border-radius: 8px;
+  background: var(--ilmt-panel);
   color: var(--ilmt-text);
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.5;
 }
+
+body.page-mode .popup-host-warning {
+  margin: 0 0 12px;
+}
+
+/* --- scrollable settings canvas --- */
 
 .popup-scroll {
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
+  padding: 12px 14px;
   overflow-y: auto;
   overflow-x: hidden;
-  margin-right: -2px;
-  padding-right: 2px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(126, 86, 56, 0.28) transparent;
+  scrollbar-color: var(--ilmt-border) transparent;
 }
 
 body.page-mode .popup-scroll {
+  padding: 0;
   overflow: visible;
 }
 
-/* --- buttons and inputs --- */
+/* --- base buttons and inputs --- */
 
 button {
   appearance: none;
   max-width: 100%;
-  border: 1px solid rgba(126, 86, 56, 0.24);
+  border: 1px solid var(--ilmt-border);
   border-radius: var(--ilmt-radius-control);
-  padding: 7px 12px;
-  background: #fffaf0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  padding: 6px 12px;
+  background: var(--ilmt-panel);
   color: var(--ilmt-text);
   font: inherit;
-  line-height: 1.2;
+  font-size: 12.5px;
+  line-height: 1.25;
   cursor: pointer;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
-    box-shadow 120ms ease,
+    color 120ms ease,
     transform 90ms ease-out;
 }
 
 button:hover:not(:disabled) {
-  background: #fff5e4;
-  border-color: rgba(191, 74, 51, 0.4);
+  background: var(--ilmt-panel-2);
+  border-color: var(--ilmt-border);
 }
 
-/* iOS-style press feedback: the surface gives, nothing moves around it. */
 button:active:not(:disabled) {
   transform: scale(var(--ilmt-press));
 }
 
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
 
 button.danger {
-  border-color: rgba(174, 57, 44, 0.45);
+  border-color: rgba(196, 54, 44, 0.45);
   color: var(--ilmt-danger);
 }
 
@@ -311,29 +302,37 @@ select,
 textarea {
   width: 100%;
   max-width: 100%;
-  padding: 8px 10px;
-  border: 1px solid rgba(126, 86, 56, 0.26);
+  padding: 7px 10px;
+  border: 1px solid var(--ilmt-border);
   border-radius: var(--ilmt-radius-control);
   background: var(--ilmt-input);
-  box-shadow: inset 0 1px 2px rgba(92, 61, 40, 0.06);
   color: var(--ilmt-text);
   font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  transition: border-color 120ms ease;
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: var(--ilmt-muted);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: rgba(138, 117, 96, 0.86);
+  color: var(--ilmt-muted);
+  opacity: 0.78;
 }
 
 textarea {
   resize: vertical;
 }
 
-/* A hairline chevron instead of the native (heavy) select arrow. */
 select {
   appearance: none;
   padding-right: 28px;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a6a4f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2388827c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
@@ -342,8 +341,8 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 button:focus-visible {
-  outline: 2px solid rgba(191, 74, 51, 0.35);
-  outline-offset: 2px;
+  outline: 2px solid var(--ilmt-accent);
+  outline-offset: 1px;
 }
 
 /* --- footer --- */
@@ -353,28 +352,35 @@ button:focus-visible {
   flex-direction: column;
   gap: 6px;
   flex: 0 0 auto;
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(126, 86, 56, 0.22);
+  padding: 10px 14px 10px;
+  background: var(--ilmt-panel);
+  border-top: 1px solid var(--ilmt-border-soft);
+}
+
+body.page-mode .popup-footer {
+  margin-top: 16px;
+  padding: 14px 0 0;
+  background: transparent;
 }
 
 .popup-actions {
   display: flex;
-  gap: 7px;
+  gap: 8px;
+}
+
+.popup-translate-btn,
+.popup-open-sidepanel {
+  flex: 1 1 0;
+  min-height: 36px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .popup-translate-btn {
-  flex: 1 1 0;
-  min-height: 38px;
   border-color: transparent;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #c9563e, #b2422d);
-  color: #fff8ec;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 10px 20px -14px rgba(154, 74, 43, 0.85);
+  background: var(--ilmt-accent);
+  color: #ffffff;
 }
 
 .popup-translate-btn[hidden] {
@@ -383,66 +389,50 @@ button:focus-visible {
 
 .popup-translate-btn:hover:not(:disabled) {
   border-color: transparent;
-  background: linear-gradient(180deg, #bd4b34, #a53a26);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 12px 22px -14px rgba(154, 74, 43, 0.9);
+  background: var(--ilmt-accent-hover);
 }
 
 .popup-translate-btn[data-active="1"] {
-  border-color: rgba(191, 74, 51, 0.42);
-  background: linear-gradient(180deg, #f6dfb9, #efd09f);
-  color: #6b3a24;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  border-color: rgba(194, 73, 50, 0.35);
+  background: var(--ilmt-accent-soft);
+  color: var(--ilmt-accent);
 }
 
 .popup-translate-btn[data-active="1"]:hover:not(:disabled) {
-  border-color: rgba(191, 74, 51, 0.55);
-  background: linear-gradient(180deg, #f3d6a8, #eac489);
+  border-color: rgba(194, 73, 50, 0.52);
+  background: rgba(194, 73, 50, 0.16);
 }
 
 .popup-open-sidepanel {
-  flex: 1 1 0;
   width: 100%;
-  min-height: 38px;
   border-color: transparent;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #c9563e, #b2422d);
-  color: #fff8ec;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 10px 20px -14px rgba(154, 74, 43, 0.85);
-}
-
-.popup-translate-btn:not([hidden]) ~ .popup-open-sidepanel {
-  border-color: rgba(126, 86, 56, 0.28);
-  background: var(--ilmt-panel);
-  color: var(--ilmt-text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: var(--ilmt-accent);
+  color: #ffffff;
 }
 
 .popup-open-sidepanel:hover:not(:disabled) {
   border-color: transparent;
-  background: linear-gradient(180deg, #bd4b34, #a53a26);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 12px 22px -14px rgba(154, 74, 43, 0.9);
+  background: var(--ilmt-accent-hover);
+}
+
+.popup-translate-btn:not([hidden]) ~ .popup-open-sidepanel {
+  border-color: var(--ilmt-border);
+  background: var(--ilmt-panel);
+  color: var(--ilmt-text);
 }
 
 .popup-translate-btn:not([hidden]) ~ .popup-open-sidepanel:hover:not(:disabled) {
-  border-color: rgba(191, 74, 51, 0.42);
-  background: #fff5e4;
+  border-color: var(--ilmt-border);
+  background: var(--ilmt-panel-2);
   color: var(--ilmt-text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .popup-hint {
   color: var(--ilmt-muted);
-  font-size: 10.5px;
+  font-size: 11px;
   font-family: var(--ilmt-mono);
   text-align: center;
+  line-height: 1.3;
 }
 
 .success {
@@ -453,78 +443,23 @@ button:focus-visible {
   color: var(--ilmt-danger);
 }
 
-/* Due-review shortcut, shown under the header only when something is due. */
-.popup-review-entry {
-  appearance: none;
-  flex: 0 0 auto;
-  width: 100%;
-  margin: 0 0 10px;
-  min-height: 36px;
-  padding: 8px 12px;
-  border: 1px solid rgba(191, 74, 51, 0.32);
-  border-radius: 10px;
-  background: linear-gradient(180deg, #f6dfb9, #efd09f);
-  color: #6b3a24;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+/* Dark-mode accent tint adjustments */
+:root[data-theme="quantum"][data-theme-mode="dark"] .popup-review-entry {
+  border-color: rgba(226, 109, 84, 0.35);
 }
 
-.popup-review-entry:hover {
-  background: linear-gradient(180deg, #f3d6a8, #eac489);
-  border-color: rgba(191, 74, 51, 0.45);
-}
-
-/* Dark-paper corrections for the few surfaces that carry a literal light ink. */
-:root[data-theme="quantum"][data-theme-mode="dark"] button {
-  border-color: var(--ilmt-border-soft);
-  background: var(--ilmt-panel);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  color: var(--ilmt-text);
-}
-
-:root[data-theme="quantum"][data-theme-mode="dark"] button:hover:not(:disabled) {
-  border-color: rgba(224, 107, 82, 0.45);
-  background: var(--ilmt-panel-2);
-}
-
-:root[data-theme="quantum"][data-theme-mode="dark"] .popup-title {
-  color: var(--ilmt-text);
-}
-
-:root[data-theme="quantum"][data-theme-mode="dark"] .popup-hero {
-  background-color: #241d19;
-  border-color: var(--ilmt-border);
+:root[data-theme="quantum"][data-theme-mode="dark"] .popup-review-entry:hover {
+  border-color: rgba(226, 109, 84, 0.55);
+  background: rgba(226, 109, 84, 0.22);
 }
 
 :root[data-theme="quantum"][data-theme-mode="dark"] .popup-translate-btn[data-active="1"] {
-  border-color: rgba(224, 107, 82, 0.5);
-  background: linear-gradient(180deg, #2c231f, #241d19);
-  color: var(--ilmt-text);
+  border-color: rgba(226, 109, 84, 0.4);
+  background: rgba(226, 109, 84, 0.16);
+  color: var(--ilmt-accent);
 }
 
 :root[data-theme="quantum"][data-theme-mode="dark"]
   .popup-translate-btn[data-active="1"]:hover:not(:disabled) {
-  background: linear-gradient(180deg, #352a24, #2a221e);
-}
-
-:root[data-theme="quantum"][data-theme-mode="dark"] .popup-review-entry {
-  border-color: rgba(224, 107, 82, 0.4);
-  background: linear-gradient(180deg, #2c231f, #241d19);
-  color: var(--ilmt-text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-:root[data-theme="quantum"][data-theme-mode="dark"] .popup-review-entry:hover {
-  border-color: rgba(224, 107, 82, 0.6);
-  background: linear-gradient(180deg, #352a24, #2a221e);
-}
-
-:root[data-theme="quantum"][data-theme-mode="dark"]
-  .popup-translate-btn:not([hidden])
-  ~ .popup-open-sidepanel:hover:not(:disabled) {
-  border-color: rgba(224, 107, 82, 0.45);
-  background: var(--ilmt-panel-2);
-  color: var(--ilmt-text);
+  background: rgba(226, 109, 84, 0.24);
 }

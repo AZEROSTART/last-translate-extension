@@ -30,6 +30,7 @@ let started = false;
 let view: SettingsViewHandle | null = null;
 let mode: Mode = "popup";
 let root: HTMLElement;
+let headerActions: HTMLElement;
 let scrollHost: HTMLElement;
 let hintNode: HTMLElement | null = null;
 let translateButton: HTMLButtonElement | null = null;
@@ -184,9 +185,7 @@ async function refreshReviewEntry(): Promise<void> {
   const entry = el("button", "popup-review-entry", `待复习 ${due} · 打开复习`);
   entry.type = "button";
   entry.addEventListener("click", openReview);
-  const header = root.querySelector(".popup-header");
-  if (header) header.after(entry);
-  else root.insertBefore(entry, scrollHost);
+  headerActions.prepend(entry);
 }
 
 /** Mark the panel to open on the review view, then open it in this gesture. */
@@ -234,13 +233,18 @@ function buildShell(): void {
   root = document.getElementById("root") ?? document.body;
   root.replaceChildren();
 
-  // Cropped from the design reference; decorative only, so screen readers skip it.
-  const hero = el("div", "popup-hero");
-  hero.setAttribute("aria-hidden", "true");
-  root.appendChild(hero);
-
   const header = el("header", "popup-header");
-  header.append(el("span", "popup-logo"), el("h1", "popup-title", "翻译设置"));
+  const brand = el("div", "popup-brand");
+  brand.append(el("span", "popup-logo"), el("h1", "popup-title", "翻译设置"));
+  headerActions = el("div", "popup-header-actions");
+  if (mode === "popup") {
+    const expandBtn = el("button", "popup-expand-btn", "新标签页");
+    expandBtn.type = "button";
+    expandBtn.title = "在完整标签页中打开设置";
+    expandBtn.addEventListener("click", openInFullTab);
+    headerActions.appendChild(expandBtn);
+  }
+  header.append(brand, headerActions);
   root.appendChild(header);
 
   scrollHost = el("div", "popup-scroll");
@@ -259,6 +263,21 @@ function buildShell(): void {
   hintNode = el("span", "popup-hint", formatShortcutHint());
   footer.append(actions, hintNode);
   root.appendChild(footer);
+}
+
+/** Open the same settings UI in a full browser tab for spacious editing. */
+function openInFullTab(): void {
+  const url = chrome.runtime.getURL("popup.html?mode=page");
+  try {
+    void chrome.tabs
+      .create({ url })
+      .then(() => {
+        if (mode === "popup") window.close();
+      })
+      .catch(() => {});
+  } catch {
+    // Ignore when tabs API is unavailable.
+  }
 }
 
 /** One click on the primary control is exactly the keyboard path. */

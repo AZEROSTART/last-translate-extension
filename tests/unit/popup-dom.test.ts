@@ -302,4 +302,30 @@ describe("popup shell", () => {
     expect(document.querySelector(".site-rule-current")).toBeNull();
     expect(document.body.textContent).not.toContain("当前站点：");
   });
+
+  it("opens full-page settings in a new tab from the popup header and omits the button in page mode", async () => {
+    const { tabsCreate } = installChrome();
+    await boot();
+    await flush();
+
+    const expand = document.querySelector<HTMLButtonElement>(".popup-expand-btn");
+    expect(expand).not.toBeNull();
+    expand!.click();
+    await flush();
+
+    expect(tabsCreate).toHaveBeenCalledWith({
+      url: expect.stringContaining("popup.html?mode=page"),
+    });
+    expect(window.close).toHaveBeenCalled();
+
+    vi.resetModules();
+    document.body.innerHTML = `<div id="root"></div>`;
+    delete (globalThis as any).__ilmtPopup;
+    window.history.replaceState({}, "", "/?mode=page");
+    installChrome();
+    await boot();
+    await flush();
+
+    expect(document.querySelector(".popup-expand-btn")).toBeNull();
+  });
 });

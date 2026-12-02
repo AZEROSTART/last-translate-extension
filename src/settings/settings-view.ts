@@ -103,6 +103,7 @@ function mount(
       for (const other of Array.from(home.querySelectorAll<HTMLDetailsElement>("details.settings-section"))) {
         if (other !== details) other.open = false;
       }
+      details.scrollIntoView?.({ block: "start" });
     });
     metaById.set(handle.id, meta);
     home.appendChild(details);
