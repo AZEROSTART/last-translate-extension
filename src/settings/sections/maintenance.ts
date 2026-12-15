@@ -11,6 +11,7 @@ import type { SectionHandle, SettingsContext } from "./types";
 
 export function createMaintenanceSection(ctx: SettingsContext): SectionHandle {
   const element = el("div", "settings-section-content maintenance-section");
+  const cache = new TranslationCache("ilmt");
 
   const backupCopy = el(
     "p",
@@ -130,12 +131,29 @@ export function createMaintenanceSection(ctx: SettingsContext): SectionHandle {
     "settings-copy",
     "清空本地翻译缓存。模型配置和提示词不会受影响。",
   );
+  const cacheStats = el("p", "global-cache-stats", "本地缓存：读取中…");
   const actions = el("div", "global-actions");
   const clearButton = makeButton("清空翻译缓存", "global-clear-cache");
   const message = el("span", "global-cache-message");
   message.hidden = true;
   actions.append(clearButton, message);
-  element.append(copy, actions);
+  element.append(copy, cacheStats, actions);
+
+  function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  async function refreshCacheStats(): Promise<void> {
+    try {
+      const { count, bytes } = await cache.stats();
+      cacheStats.textContent = `本地缓存：${count} 条 · ${formatBytes(bytes)}`;
+    } catch {
+      cacheStats.textContent = "本地缓存：无法读取";
+    }
+  }
+  void refreshCacheStats();
 
   let armed = false;
   let resetTimer: ReturnType<typeof setTimeout> | null = null;
@@ -166,9 +184,10 @@ export function createMaintenanceSection(ctx: SettingsContext): SectionHandle {
       message.textContent = "清空中…";
       message.className = "global-cache-message";
       try {
-        await new TranslationCache("ilmt").clear();
+        await cache.clear();
         message.textContent = "已清空缓存";
         message.className = "global-cache-message success";
+        await refreshCacheStats();
       } catch {
         message.textContent = "清空失败";
         message.className = "global-cache-message error";

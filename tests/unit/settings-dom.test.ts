@@ -563,6 +563,9 @@ describe("global settings", () => {
     await boot();
 
     click(".global-clear-cache");
+    await vi.waitFor(() => {
+      expect(document.querySelector(".global-cache-stats")?.textContent).toContain("1 条");
+    });
     expect(await cache.get(key)).toEqual({ text: "旧译文", glossary: [] });
     click(".global-clear-cache");
 
@@ -570,6 +573,9 @@ describe("global settings", () => {
       expect(document.querySelector(".global-cache-message")?.textContent).toBe("已清空缓存");
     });
     expect(await cache.get(key)).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(document.querySelector(".global-cache-stats")?.textContent).toBe("本地缓存：0 条 · 0 B");
+    });
   });
 
   it("saves the selected active provider from the model select", async () => {

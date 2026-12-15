@@ -537,6 +537,12 @@
   display: none;
 }
 
+.global-cache-stats {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ilmt-muted);
+}
+
 .global-cache-message,
 .global-reset-message,
 .global-import-message {
