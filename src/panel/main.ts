@@ -128,6 +128,11 @@ let thinkingToggle: HTMLLabelElement;
 let thinkingInput: HTMLInputElement;
 let providerSettingsBtn: HTMLButtonElement;
 let providerNewSession: HTMLButtonElement;
+let providerHistory: HTMLButtonElement;
+let historyPanel: HTMLElement;
+let historyList: HTMLElement;
+let historyOpen = false;
+let confirmingHistoryId: string | null = null;
 let assistantEl: HTMLElement | null = null;
 
 // --- view switching (chat | review) ---
@@ -316,14 +321,43 @@ function buildDom(): void {
   providerNewSession.textContent = "新会话";
   providerNewSession.addEventListener("click", handleManualNewSession);
 
+  providerHistory = document.createElement("button");
+  providerHistory.type = "button";
+  providerHistory.className = "provider-history";
+  providerHistory.textContent = "历史";
+  providerHistory.setAttribute("aria-expanded", "false");
+  providerHistory.addEventListener("click", () => toggleHistory());
+
   providerBar.append(
     providerSelect,
     providerModel,
     thinkingToggle,
     providerSettingsBtn,
+    providerHistory,
     providerNewSession,
   );
   chatView.appendChild(providerBar);
+
+  historyPanel = document.createElement("div");
+  historyPanel.className = "history-panel";
+  historyPanel.hidden = true;
+  historyPanel.setAttribute("role", "dialog");
+  historyPanel.setAttribute("aria-label", "历史会话");
+  const historyHead = document.createElement("div");
+  historyHead.className = "history-head";
+  const historyTitle = document.createElement("span");
+  historyTitle.className = "history-title";
+  historyTitle.textContent = "历史会话";
+  const historyClose = document.createElement("button");
+  historyClose.type = "button";
+  historyClose.className = "history-close";
+  historyClose.textContent = "关闭";
+  historyClose.addEventListener("click", () => toggleHistory(false));
+  historyHead.append(historyTitle, historyClose);
+  historyList = document.createElement("div");
+  historyList.className = "history-list";
+  historyPanel.append(historyHead, historyList);
+  chatView.appendChild(historyPanel);
 
   msgList = document.createElement("div");
   msgList.className = "msg-list";
@@ -511,6 +545,7 @@ function ensureCopyButton(msgEl: HTMLElement, rawContent: string): void {
 
 function updateNewSessionButton(): void {
   providerNewSession.disabled = streaming || !session || session.messages.length === 0;
+  if (providerHistory) providerHistory.disabled = streaming;
 }
 
 // --- provider switcher (spec §8.9) ---
@@ -859,6 +894,139 @@ function handleManualNewSession(): void {
   removeError();
   renderAll();
   updateBanner();
+}
+
+// --- conversation history (chat.history, max 10 sessions) ---
+
+function sessionLastTs(item: Session): number {
+  return item.messages.at(-1)?.ts ?? item.createdAt;
+}
+
+function historyTimeLabel(ts: number): string {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return "";
+  const today = new Date();
+  const sameDay =
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate();
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  if (sameDay) return `${hours}:${minutes}`;
+  return `${date.getMonth() + 1}/${date.getDate()} ${hours}:${minutes}`;
+}
+
+function historyPreview(item: Session): string {
+  const first = item.messages.find((message) => message.content.trim());
+  if (!first) return "空会话";
+  const text = first.content.replace(/\s+/g, " ").trim();
+  return text.length > 60 ? `${text.slice(0, 60)}…` : text;
+}
+
+function toggleHistory(open = !historyOpen): void {
+  if (streaming) return;
+  historyOpen = open;
+  confirmingHistoryId = null;
+  historyPanel.hidden = !historyOpen;
+  providerHistory.setAttribute("aria-expanded", String(historyOpen));
+  if (historyOpen) renderHistory();
+}
+
+function renderHistory(): void {
+  historyList.replaceChildren();
+  const items = sessions
+    .filter((item) => item.messages.length > 0)
+    .sort((a, b) => sessionLastTs(b) - sessionLastTs(a));
+  if (items.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "history-empty";
+    empty.textContent = "还没有历史会话";
+    historyList.appendChild(empty);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.className = "history-item";
+    row.dataset.sessionId = item.id;
+    if (session?.id === item.id) row.classList.add("is-current");
+
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "history-open";
+    const title = document.createElement("span");
+    title.className = "history-item-title";
+    title.textContent = item.pageTitle?.trim() || item.pageUrl || "未命名页面";
+    const preview = document.createElement("span");
+    preview.className = "history-item-preview";
+    preview.textContent = historyPreview(item);
+    const meta = document.createElement("span");
+    meta.className = "history-item-meta";
+    meta.textContent = `${historyTimeLabel(sessionLastTs(item))} · ${item.messages.length} 条`;
+    open.append(title, preview, meta);
+    open.addEventListener("click", () => openHistorySession(item.id));
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "history-delete";
+    const confirming = confirmingHistoryId === item.id;
+    remove.textContent = confirming ? "确认删除" : "删除";
+    if (confirming) remove.classList.add("danger");
+    remove.addEventListener("click", () => {
+      if (confirmingHistoryId !== item.id) {
+        confirmingHistoryId = item.id;
+        renderHistory();
+        return;
+      }
+      void deleteHistorySession(item.id);
+    });
+
+    row.append(open, remove);
+    historyList.appendChild(row);
+  }
+}
+
+function openHistorySession(id: string): void {
+  if (streaming) return;
+  const target = sessions.find((item) => item.id === id);
+  if (!target) return;
+  if (session?.id === target.id) {
+    toggleHistory(false);
+    return;
+  }
+  persistHistory();
+  const selected = sessions.find((item) => item.id === id) ?? target;
+  session = selected;
+  lastRequest = null;
+  clearQuoteChip();
+  removeError();
+  toggleHistory(false);
+  renderAll();
+  updateBanner();
+  updateNewSessionButton();
+}
+
+async function deleteHistorySession(id: string): Promise<void> {
+  if (streaming) return;
+  sessions = sessions.filter((item) => item.id !== id);
+  confirmingHistoryId = null;
+  try {
+    await chrome.storage.local.set({ [HISTORY_KEY]: sessions });
+  } catch {
+    // The in-memory list is still consistent if storage is unavailable.
+  }
+  if (session?.id === id) {
+    const tab = activeTab;
+    session = tab
+      ? findSession(sessions, tab.id, tab.url) ?? createSession(tab.url, tab.title, tab.id)
+      : createSession("", "", 0);
+    lastRequest = null;
+    clearQuoteChip();
+    removeError();
+    renderAll();
+    updateBanner();
+  }
+  if (historyOpen) renderHistory();
+  updateNewSessionButton();
 }
 
 // --- send / stream / abort ---

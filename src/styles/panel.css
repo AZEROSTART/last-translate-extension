@@ -72,7 +72,8 @@ body {
   white-space: nowrap;
 }
 
-.provider-new-session {
+.provider-new-session,
+.provider-history {
   appearance: none;
   flex: none;
   white-space: nowrap;
@@ -86,9 +87,123 @@ body {
   cursor: pointer;
 }
 
-.provider-new-session:disabled {
+.provider-new-session:disabled,
+.provider-history:disabled {
   color: var(--ilmt-muted);
   cursor: default;
+}
+
+.history-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 10px;
+  background: var(--ilmt-input);
+}
+
+.history-panel[hidden] {
+  display: none;
+}
+
+.history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ilmt-text);
+}
+
+.history-close,
+.history-delete {
+  appearance: none;
+  border: 0;
+  padding: 0 2px;
+  background: none;
+  color: var(--ilmt-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.history-close:hover,
+.history-delete:hover {
+  color: var(--ilmt-text);
+}
+
+.history-delete.danger {
+  color: var(--ilmt-danger);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history-empty {
+  margin: 0;
+  padding: 8px 2px;
+  font-size: 12px;
+  color: var(--ilmt-muted);
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.history-item.is-current {
+  border-color: var(--ilmt-accent);
+}
+
+.history-open {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ilmt-text);
+}
+
+.history-item-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ilmt-muted);
+}
+
+.history-item-meta {
+  font-size: 10px;
+  color: var(--ilmt-muted);
 }
 
 .thinking-toggle {

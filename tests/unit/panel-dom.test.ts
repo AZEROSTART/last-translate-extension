@@ -1581,6 +1581,78 @@ it("renders Markdown and a copy button from stored history", async () => {
   expect(document.querySelector(".chat-empty")).toBeNull();
 });
 
+it("opens the history panel, switches conversations, and deletes after confirmation", async () => {
+  const older = {
+    id: "s_older",
+    tabId: 7,
+    pageUrl: "https://old.test/one",
+    pageTitle: "旧文章",
+    createdAt: 100,
+    messages: [
+      { role: "user", content: "旧问题一", ts: 100 },
+      { role: "assistant", content: "旧回答一", ts: 200 },
+    ],
+  };
+  const newer = {
+    id: "s_newer",
+    tabId: 8,
+    pageUrl: "https://old.test/two",
+    pageTitle: "",
+    createdAt: 300,
+    messages: [{ role: "user", content: "第二个问题", ts: 400 }],
+  };
+  const empty = {
+    id: "s_empty",
+    tabId: 9,
+    pageUrl: "https://old.test/empty",
+    pageTitle: "空",
+    createdAt: 500,
+    messages: [],
+  };
+  const { storage } = installChrome({ history: [older, newer, empty] });
+  await boot();
+
+  const historyButton = document.querySelector(".provider-history") as HTMLButtonElement;
+  const panel = document.querySelector(".history-panel") as HTMLElement;
+  expect(historyButton.textContent).toBe("历史");
+  expect(panel.hidden).toBe(true);
+
+  historyButton.click();
+  expect(panel.hidden).toBe(false);
+  const rows = [...panel.querySelectorAll<HTMLElement>(".history-item")];
+  expect(rows.map((row) => row.dataset.sessionId)).toEqual(["s_newer", "s_older"]);
+  expect(rows[0].querySelector(".history-item-title")?.textContent).toBe("https://old.test/two");
+  expect(rows[0].querySelector(".history-item-preview")?.textContent).toBe("第二个问题");
+  expect(rows[1].querySelector(".history-item-title")?.textContent).toBe("旧文章");
+
+  rows[1].querySelector<HTMLButtonElement>(".history-open")!.click();
+  await flush();
+  expect(panel.hidden).toBe(true);
+  expect(document.querySelector(".msg-body")?.textContent).toContain("旧问题一");
+  expect((globalThis as any).__ilmtPanel.session.id).toBe("s_older");
+
+  historyButton.click();
+  const currentRow = panel.querySelector<HTMLElement>('[data-session-id="s_older"]')!;
+  expect(currentRow.classList.contains("is-current")).toBe(true);
+  const remove = currentRow.querySelector<HTMLButtonElement>(".history-delete")!;
+  remove.click();
+  const confirm = panel.querySelector<HTMLButtonElement>(
+    '[data-session-id="s_older"] .history-delete',
+  )!;
+  expect(confirm.textContent).toBe("确认删除");
+  expect((storage._store.get("chat.history") as unknown[]).length).toBe(3);
+
+  confirm.click();
+  await flush();
+  const saved = storage._store.get("chat.history") as Array<{ id: string }>;
+  expect(saved.map((item) => item.id)).toEqual(["s_newer", "s_empty"]);
+  expect((globalThis as any).__ilmtPanel.session.id).not.toBe("s_older");
+  expect((globalThis as any).__ilmtPanel.session.messages).toHaveLength(0);
+  expect(document.querySelector(".chat-empty")).not.toBeNull();
+  expect(panel.querySelector(".history-item")).not.toBeNull();
+  expect(document.querySelector<HTMLButtonElement>(".history-close")?.textContent).toBe("关闭");
+});
+
 it("starts a manual new session, persisting the old one and clearing chrome", async () => {
   const { storage, sent, messageListeners } = installChrome();
   await boot();
