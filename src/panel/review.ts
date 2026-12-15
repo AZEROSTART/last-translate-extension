@@ -74,7 +74,7 @@ export interface ReviewDeps {
   /** Undo the last committed review; the background restores the snapshot. */
   undo(message: ReviewUndoMessage): Promise<ReviewUndoResponse>;
   /** One line of memorisation imagery for a word; cached by the background. */
-  mnemonic(id: string): Promise<MnemonicResponse>;
+  mnemonic(id: string, refresh?: boolean): Promise<MnemonicResponse>;
   /** Never undefined when at least one effect is registered. */
   effect(id?: string): ClaimEffect;
   /** Settings-level answer language; it wins over the word's own gloss. */
@@ -259,9 +259,13 @@ interface ReviewState {
 }
 
 /** Ask the background for the scene caption; any failure is a quiet one. */
-async function defaultMnemonic(id: string): Promise<MnemonicResponse> {
+async function defaultMnemonic(id: string, refresh = false): Promise<MnemonicResponse> {
   try {
-    const response = await chrome.runtime.sendMessage({ type: "mnemonic", id });
+    const response = await chrome.runtime.sendMessage({
+      type: "mnemonic",
+      id,
+      ...(refresh ? { refresh: true } : {}),
+    });
     if (response && typeof response === "object") return response as MnemonicResponse;
   } catch {
     // The panel stays usable without a background; the scene is optional.
@@ -453,28 +457,30 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
   }
 
   /** Fetch the caption once per word; success/failure both re-render. */
-  function ensureScene(word: LearningWord): void {
-    // A failed scene waits for an explicit retry; retrying on every render
-    // would hammer the provider in a loop.
-    if (scenes.has(word.id) || sceneRequests.has(word.id)) return;
-    if (word.mnemonic) {
-      scenes.set(word.id, { status: "ready", caption: word.mnemonic.caption });
-      return;
-    }
+  function requestScene(word: LearningWord, refresh: boolean): void {
+    if (sceneRequests.has(word.id)) return;
+    const previous = scenes.get(word.id);
     sceneRequests.add(word.id);
     scenes.set(word.id, { status: "loading" });
+    if (refresh) render();
     void deps
-      .mnemonic(word.id)
+      .mnemonic(word.id, refresh)
       .then((response) => {
-        scenes.set(
-          word.id,
-          response.ok
-            ? { status: "ready", caption: response.mnemonic.caption }
-            : { status: "failed" },
-        );
+        if (response.ok) {
+          scenes.set(word.id, { status: "ready", caption: response.mnemonic.caption });
+        } else if (refresh && previous?.status === "ready" && previous.caption) {
+          // A failed regeneration keeps the picture the user already had.
+          scenes.set(word.id, previous);
+        } else {
+          scenes.set(word.id, { status: "failed" });
+        }
       })
       .catch(() => {
-        scenes.set(word.id, { status: "failed" });
+        if (refresh && previous?.status === "ready" && previous.caption) {
+          scenes.set(word.id, previous);
+        } else {
+          scenes.set(word.id, { status: "failed" });
+        }
       })
       .finally(() => {
         sceneRequests.delete(word.id);
@@ -492,6 +498,17 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
           if (focusedNext) container.querySelector<HTMLButtonElement>(".ilmt-review-next")?.focus();
         }
       });
+  }
+
+  function ensureScene(word: LearningWord): void {
+    // A failed scene waits for an explicit retry; retrying on every render
+    // would hammer the provider in a loop.
+    if (scenes.has(word.id) || sceneRequests.has(word.id)) return;
+    if (word.mnemonic) {
+      scenes.set(word.id, { status: "ready", caption: word.mnemonic.caption });
+      return;
+    }
+    requestScene(word, false);
   }
 
   /**
@@ -540,6 +557,14 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       text.appendChild(retry);
     } else {
       text.appendChild(node("p", "ilmt-review-scene-caption", scene.caption ?? ""));
+      const refresh = node("button", "ilmt-review-scene-refresh", "换一个画面");
+      refresh.type = "button";
+      refresh.addEventListener("click", () => {
+        if (destroyed || state.busy || state.phase !== "lesson" || current()?.id !== word.id) return;
+        if (sceneRequests.has(word.id)) return;
+        requestScene(word, true);
+      });
+      text.appendChild(refresh);
       if (playedFor !== word.id) {
         playedFor = word.id;
         sceneEffect?.play?.();

@@ -74,6 +74,25 @@ describe("generateMnemonic", () => {
     expect(d.save).not.toHaveBeenCalled();
   });
 
+  it("regenerates on refresh instead of returning the cached picture", async () => {
+    const cached = { caption: "旧画面", lang: "zh-CN", at: 5 };
+    const d = deps({
+      getLearning: vi.fn().mockResolvedValue(stateWith(word({ mnemonic: cached }))),
+      complete: vi.fn().mockResolvedValue({ text: "「新的画面」" }),
+    });
+    const res = await generateMnemonic("en:outlive", d, true);
+    expect(res).toEqual({
+      ok: true,
+      mnemonic: { caption: "新的画面", lang: "zh-CN", at: 1700000000000 },
+    });
+    expect(d.complete).toHaveBeenCalledTimes(1);
+    expect(d.save).toHaveBeenCalledWith("en:outlive", {
+      caption: "新的画面",
+      lang: "zh-CN",
+      at: 1700000000000,
+    });
+  });
+
   it("generates one caption, cleans it and stores it", async () => {
     const d = deps();
 

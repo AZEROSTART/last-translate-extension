@@ -637,6 +637,46 @@ describe("lesson", () => {
     view.destroy();
   });
 
+  it("asks for a fresh picture and keeps the old one if regeneration fails", async () => {
+    const mnemonic = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true as const,
+        mnemonic: { caption: "旧画面", lang: "zh", at: NOW },
+      })
+      .mockResolvedValueOnce({
+        ok: true as const,
+        mnemonic: { caption: "新画面", lang: "zh", at: NOW },
+      })
+      .mockResolvedValueOnce({ ok: false as const, reason: "failed" as const });
+    const { root, view } = mount([sceneWord()], {
+      mnemonic,
+      effect: () => stageEffect(),
+    });
+    await view.refresh();
+    pick(root, "again");
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-scene-caption")?.textContent).toBe("旧画面");
+    });
+    expect(mnemonic).toHaveBeenCalledWith("en:word1", false);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-review-scene-refresh")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-scene-caption")?.textContent).toBe("新画面");
+    });
+    expect(mnemonic).toHaveBeenLastCalledWith("en:word1", true);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-review-scene-refresh")!.click();
+    await vi.waitFor(() => {
+      expect(mnemonic).toHaveBeenCalledTimes(3);
+    });
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-scene-caption")?.textContent).toBe("新画面");
+    });
+    expect(root.querySelector(".ilmt-review-scene")?.getAttribute("data-scene")).toBe("ready");
+    view.destroy();
+  });
+
   it("keeps 下一张 available while the picture is still loading", async () => {
     const mnemonic = vi.fn(() => new Promise<never>(() => {}));
     const { root, view, answer } = mount([sceneWord(), word(2)], {

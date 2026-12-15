@@ -67,11 +67,12 @@ function activeProvider(settings: Settings): ProviderConfig | undefined {
 export async function generateMnemonic(
   id: string,
   deps: MnemonicDeps,
+  refresh = false,
 ): Promise<MnemonicResponse> {
   const state = await deps.getLearning();
   const word = state.words.find((entry) => entry.id === id);
   if (!word) return { ok: false, reason: "unknown-word" };
-  if (word.mnemonic) return { ok: true, mnemonic: word.mnemonic };
+  if (word.mnemonic && !refresh) return { ok: true, mnemonic: word.mnemonic };
 
   const settings = await deps.getSettings();
   const provider = activeProvider(settings);

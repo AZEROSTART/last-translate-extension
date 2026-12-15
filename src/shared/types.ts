@@ -434,6 +434,8 @@ export type ReviewUndoResponse =
 export interface MnemonicMessage {
   type: "mnemonic";
   id: string;
+  /** Ask for a fresh picture even when the word already has a cached one. */
+  refresh?: boolean;
 }
 
 export type MnemonicFailure = "no-provider" | "failed" | "unknown-word";

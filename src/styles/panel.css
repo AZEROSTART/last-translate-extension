@@ -1183,6 +1183,23 @@ button:focus-visible {
   color: var(--ilmt-accent);
 }
 
+.ilmt-review-scene-refresh {
+  appearance: none;
+  align-self: flex-start;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ilmt-muted);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ilmt-review-scene-refresh:hover {
+  color: var(--ilmt-text);
+}
+
 .ilmt-library-search {
   flex: 1;
   min-width: 130px;

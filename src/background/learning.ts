@@ -200,6 +200,7 @@ export async function handleLearningMessage(
       return generateMnemonic(
         input.id,
         createMnemonicDeps(deps.queue ? { queue: deps.queue } : {}),
+        input.refresh === true,
       );
     }
     default:
