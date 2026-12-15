@@ -31,16 +31,19 @@ export interface LibraryQuery {
   filter: LibraryFilter;
   query: string;
   sort?: LibrarySort;
+  /** Term language code, or "all". */
+  lang?: string;
 }
 
 /** Filtered, sorted with a stable id tie-break. Default order is newest first. */
 export function filterLibraryWords(
   words: readonly LearningWord[],
-  { filter, query, sort = "newest" }: LibraryQuery,
+  { filter, query, sort = "newest", lang = "all" }: LibraryQuery,
 ): LearningWord[] {
   const needle = query.trim().toLocaleLowerCase();
   const filtered = words
     .filter((word) => filter === "all" || word.status === filter)
+    .filter((word) => lang === "all" || word.termLang === lang)
     .filter(
       (word) =>
         !needle ||
@@ -152,6 +155,12 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     sort.appendChild(option);
   }
   sort.value = "newest";
+  const langSelect = node("select", "ilmt-library-lang");
+  langSelect.setAttribute("aria-label", "按语言筛选");
+  const allOption = node("option", "", "全部语言");
+  allOption.value = "all";
+  langSelect.appendChild(allOption);
+  langSelect.value = "all";
   const exports = node("div", "ilmt-library-exports");
   const importInput = node("input", "ilmt-library-import-input");
   importInput.type = "file";
@@ -172,6 +181,8 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   let filter: LibraryFilter = "all";
   let query = "";
   let sortOrder: LibrarySort = "newest";
+  let langFilter = "all";
+  let langOptionsKey: string | null = null;
   let editingId: string | null = null;
   let confirmingId: string | null = null;
   let errorId: string | null = null;
@@ -207,6 +218,10 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     sortOrder = sort.value as LibrarySort;
     renderList();
   });
+  langSelect.addEventListener("change", () => {
+    langFilter = langSelect.value;
+    renderList();
+  });
 
   for (const [format, label] of [
     ["csv", "导出 CSV"],
@@ -228,7 +243,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     void runImport(file);
   });
   exports.append(importButton, importInput);
-  toolbar.append(filters, search, sort, exports);
+  toolbar.append(filters, search, sort, langSelect, exports);
   element.append(toolbar, importStatus, stats, goalBox, undoBar, list);
 
   function renderUndo(): void {
@@ -604,11 +619,39 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     return item;
   }
 
+  function renderLangOptions(): void {
+    if (!all) return;
+    const langs = [...new Set(all.words.map((word) => word.termLang))].sort((a, b) =>
+      a.localeCompare(b),
+    );
+    const key = langs.join("\u0000");
+    if (key !== langOptionsKey) {
+      langOptionsKey = key;
+      langSelect.replaceChildren();
+      const allOption = node("option", "", "全部语言");
+      allOption.value = "all";
+      langSelect.appendChild(allOption);
+      for (const lang of langs) {
+        const option = node("option", "", langName(lang));
+        option.value = lang;
+        langSelect.appendChild(option);
+      }
+    }
+    if (langFilter !== "all" && !langs.includes(langFilter)) langFilter = "all";
+    langSelect.value = langFilter;
+  }
+
   function renderList(): void {
     renderStats();
+    renderLangOptions();
     list.replaceChildren();
     if (!all) return;
-    const words = filterLibraryWords(all.words, { filter, query, sort: sortOrder });
+    const words = filterLibraryWords(all.words, {
+      filter,
+      query,
+      sort: sortOrder,
+      lang: langFilter,
+    });
     if (words.length === 0) {
       list.appendChild(node("p", "ilmt-library-empty", "没有匹配的词"));
       return;

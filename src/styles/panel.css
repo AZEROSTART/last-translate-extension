@@ -1262,7 +1262,8 @@ button:focus-visible {
   color: var(--ilmt-muted);
 }
 
-.ilmt-library-sort {
+.ilmt-library-sort,
+.ilmt-library-lang {
   min-height: 34px;
   box-sizing: border-box;
   border: 1px solid var(--ilmt-border-soft);

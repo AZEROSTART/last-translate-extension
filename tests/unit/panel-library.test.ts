@@ -273,6 +273,38 @@ describe("multi-language meanings", () => {
   });
 });
 
+describe("language filter", () => {
+  it("filters by term language and keeps unknown codes selectable from the toolbar", async () => {
+    const words = [
+      word(1, { id: "en:outlive", termLang: "en", surface: "outlive" }),
+      word(2, { id: "ja:outlive", termLang: "ja", surface: "長生きする" }),
+      word(3, { id: "de:outlive", termLang: "de", surface: "überleben" }),
+    ];
+    expect(
+      filterLibraryWords(words, { filter: "all", query: "", lang: "ja" }).map((item) => item.id),
+    ).toEqual(["ja:outlive"]);
+    expect(
+      filterLibraryWords(words, { filter: "all", query: "", lang: "all" }).map((item) => item.id),
+    ).toHaveLength(3);
+
+    const { root, view } = mountLibrary(words);
+    await view.refresh();
+    await openLibrary(root);
+    const select = root.querySelector<HTMLSelectElement>(".ilmt-library-lang")!;
+    expect([...select.options].map((option) => option.value)).toEqual(["all", "de", "en", "ja"]);
+
+    select.value = "ja";
+    select.dispatchEvent(new Event("change"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["ja:outlive"]);
+
+    select.value = "de";
+    select.dispatchEvent(new Event("change"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["de:outlive"]);
+    expect(root.querySelector(".ilmt-library-stats")).toBeTruthy();
+    view.destroy();
+  });
+});
+
 describe("sorting", () => {
   it("orders by newest, alphabet, earliest due, and review count", () => {
     const words = [
