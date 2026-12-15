@@ -1653,6 +1653,63 @@ it("opens the history panel, switches conversations, and deletes after confirmat
   expect(document.querySelector<HTMLButtonElement>(".history-close")?.textContent).toBe("关闭");
 });
 
+it("exports the current conversation as a local Markdown file", async () => {
+  class FakeBlob {
+    constructor(
+      public parts: string[],
+      public options: { type: string },
+    ) {}
+    get type(): string {
+      return this.options.type;
+    }
+  }
+  const createObjectURL = vi.fn((_blob: unknown) => "blob:chat");
+  const revokeObjectURL = vi.fn();
+  const originalBlob = globalThis.Blob;
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  vi.stubGlobal("Blob", FakeBlob as unknown as typeof Blob);
+  URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+  URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+  const downloaded: { name?: string; href?: string } = {};
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      downloaded.name = this.download;
+      downloaded.href = this.href;
+    });
+
+  installChrome({
+    history: [
+      {
+        id: "s_hist",
+        tabId: 1,
+        pageUrl: "https://a.test/x",
+        pageTitle: "A",
+        createdAt: 1,
+        messages: [{ role: "assistant", content: "**旧** 答案", ts: 2 }],
+      },
+    ],
+  });
+  await boot();
+
+  const exportButton = document.querySelector(".provider-export") as HTMLButtonElement;
+  expect(exportButton.disabled).toBe(false);
+  exportButton.click();
+
+  const blob = createObjectURL.mock.calls[0][0] as unknown as FakeBlob;
+  expect(blob.type).toBe("text/markdown;charset=utf-8");
+  expect(blob.parts[0]).toContain("# A");
+  expect(blob.parts[0]).toContain("**旧** 答案");
+  expect(downloaded?.name).toMatch(/^ilmt-chat-\d{4}-\d{2}-\d{2}\.md$/);
+  expect(downloaded?.href).toBe("blob:chat");
+
+  click.mockRestore();
+  vi.stubGlobal("Blob", originalBlob);
+  URL.createObjectURL = originalCreate;
+  URL.revokeObjectURL = originalRevoke;
+});
+
 it("starts a manual new session, persisting the old one and clearing chrome", async () => {
   const { storage, sent, messageListeners } = installChrome();
   await boot();

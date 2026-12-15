@@ -73,7 +73,8 @@ body {
 }
 
 .provider-new-session,
-.provider-history {
+.provider-history,
+.provider-export {
   appearance: none;
   flex: none;
   white-space: nowrap;
@@ -88,7 +89,8 @@ body {
 }
 
 .provider-new-session:disabled,
-.provider-history:disabled {
+.provider-history:disabled,
+.provider-export:disabled {
   color: var(--ilmt-muted);
   cursor: default;
 }
@@ -204,6 +206,10 @@ body {
 .history-item-meta {
   font-size: 10px;
   color: var(--ilmt-muted);
+}
+
+.provider-bar {
+  flex-wrap: wrap;
 }
 
 .thinking-toggle {

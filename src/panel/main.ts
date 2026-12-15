@@ -14,6 +14,7 @@
 
 import { appendMessage, buildChatContext, buildChatHistory, createSession } from "./session";
 import { renderMarkdown } from "./markdown";
+import { exportChatFilename, formatSessionMarkdown } from "../shared/chat-export";
 import { autoClaimRequest } from "../shared/auto-claim";
 import { mountReview, type ReviewView } from "./review";
 import { getSettings, saveSettings } from "../shared/storage";
@@ -128,6 +129,7 @@ let thinkingToggle: HTMLLabelElement;
 let thinkingInput: HTMLInputElement;
 let providerSettingsBtn: HTMLButtonElement;
 let providerNewSession: HTMLButtonElement;
+let providerExport: HTMLButtonElement;
 let providerHistory: HTMLButtonElement;
 let historyPanel: HTMLElement;
 let historyList: HTMLElement;
@@ -328,12 +330,20 @@ function buildDom(): void {
   providerHistory.setAttribute("aria-expanded", "false");
   providerHistory.addEventListener("click", () => toggleHistory());
 
+  providerExport = document.createElement("button");
+  providerExport.type = "button";
+  providerExport.className = "provider-export";
+  providerExport.textContent = "导出";
+  providerExport.title = "导出当前对话为 Markdown";
+  providerExport.addEventListener("click", () => exportCurrentSession());
+
   providerBar.append(
     providerSelect,
     providerModel,
     thinkingToggle,
     providerSettingsBtn,
     providerHistory,
+    providerExport,
     providerNewSession,
   );
   chatView.appendChild(providerBar);
@@ -546,6 +556,23 @@ function ensureCopyButton(msgEl: HTMLElement, rawContent: string): void {
 function updateNewSessionButton(): void {
   providerNewSession.disabled = streaming || !session || session.messages.length === 0;
   if (providerHistory) providerHistory.disabled = streaming;
+  if (providerExport) {
+    providerExport.disabled = streaming || !session || session.messages.length === 0;
+  }
+}
+
+/** Write the open conversation to a local Markdown file; never touches the network. */
+function exportCurrentSession(): void {
+  if (!session || session.messages.length === 0 || streaming) return;
+  const now = Date.now();
+  const content = formatSessionMarkdown(session, now);
+  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = exportChatFilename(now);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 // --- provider switcher (spec §8.9) ---
