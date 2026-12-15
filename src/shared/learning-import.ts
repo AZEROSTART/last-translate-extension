@@ -34,15 +34,144 @@ export interface MergedLearningImport {
   skipped: number;
 }
 
+/** RFC 4180 rows, or null when quotes are left open or no header exists. */
+function parseCsvRows(text: string): string[][] | null {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+  let quotedCell = false;
+
+  const endRow = (): void => {
+    row.push(cell);
+    cell = "";
+    quotedCell = false;
+    if (row.some((value) => value.trim() !== "")) rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (inQuotes) {
+      if (char === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += char;
+      }
+      continue;
+    }
+    if (char === '"' && cell === "" && !quotedCell) {
+      inQuotes = true;
+      quotedCell = true;
+    } else if (char === ",") {
+      row.push(cell);
+      cell = "";
+      quotedCell = false;
+    } else if (char === "\r" || char === "\n") {
+      if (char === "\r" && text[i + 1] === "\n") i += 1;
+      endRow();
+    } else {
+      cell += char;
+    }
+  }
+  if (inQuotes) return null;
+  if (cell !== "" || row.length > 0) endRow();
+  return rows;
+}
+
+/** Undo the apostrophe that `escapeCsvCell` adds before formula starts. */
+function cleanCsvCell(raw: string): string {
+  const value = raw.trim();
+  return /^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value;
+}
+
+function parseCsvImport(text: string): ParseLearningImportResult {
+  const rows = parseCsvRows(text);
+  if (!rows || rows.length === 0) return { ok: false, error: "invalid" };
+  const header = rows[0].map((cell) =>
+    cleanCsvCell(cell).toLocaleLowerCase().replace(/^\uFEFF/, ""),
+  );
+  const col = (name: string): number => header.indexOf(name);
+  const wordAt = col("word");
+  const meaningAt = col("meaning");
+  if (wordAt < 0 || meaningAt < 0) return { ok: false, error: "invalid" };
+  const posAt = col("pos");
+  const langAt = col("language");
+  const statusAt = col("status");
+  const sentenceAt = col("sentence");
+  const urlAt = col("source_url");
+
+  const now = Date.now();
+  const byId = new Map<string, LearningWord>();
+  let dataRows = 0;
+  for (const row of rows.slice(1)) {
+    dataRows += 1;
+    const surface = cleanCsvCell(row[wordAt] ?? "");
+    const meaning = cleanCsvCell(row[meaningAt] ?? "");
+    if (!surface || !meaning) continue;
+    const termLang = (langAt >= 0 ? cleanCsvCell(row[langAt] ?? "") : "") || "en";
+    const status = statusAt >= 0 && cleanCsvCell(row[statusAt] ?? "") === "mastered"
+      ? "mastered"
+      : "learning";
+    const pos = posAt >= 0 ? cleanCsvCell(row[posAt] ?? "") : "";
+    const sentence = sentenceAt >= 0 ? cleanCsvCell(row[sentenceAt] ?? "") : "";
+    const pageUrl = urlAt >= 0 ? cleanCsvCell(row[urlAt] ?? "") : "";
+    const id = wordId(termLang, surface);
+    const word: LearningWord = {
+      id,
+      termLang,
+      surface,
+      ...(pos ? { pos } : {}),
+      glosses: [{ lang: "zh-CN", meaning, source: "translation", at: now }],
+      glossLang: "zh-CN",
+      contexts: sentence && pageUrl ? [{ sentence, pageUrl, at: now }] : [],
+      status,
+      box: status === "mastered" ? 5 : 0,
+      dueAt: status === "mastered" ? null : now,
+      createdAt: now,
+      updatedAt: now,
+      lastSeenAt: now,
+      reviews: [],
+      reviewsCount: 0,
+      correctCount: 0,
+      checksSinceSpot: 0,
+    };
+    byId.set(id, word);
+  }
+  if (byId.size === 0) return { ok: false, error: "no-words" };
+  return {
+    ok: true,
+    value: {
+      state: {
+        version: 1,
+        words: [...byId.values()],
+        stats: { day: "", todayReviewed: 0 },
+        updatedAt: now,
+      },
+      skipped: Math.max(0, dataRows - byId.size),
+      total: byId.size,
+    },
+  };
+}
+
 /**
- * Validate raw JSON from a local file. Accepts the exported `LearningState`
- * shape and a plain array of words; anything else is rejected with a stable
+ * Validate raw text from a local file. JSON accepts the exported
+ * `LearningState` shape and a plain array of words; CSV accepts the export
+ * columns (word + meaning required). Anything else is rejected with a stable
  * error code the UI can translate.
  */
 export function parseLearningImport(raw: string): ParseLearningImportResult {
   if (raw.length > MAX_LEARNING_IMPORT_CHARS) return { ok: false, error: "too-large" };
   const text = raw.replace(/^\uFEFF/, "").trim();
   if (!text) return { ok: false, error: "empty" };
+  if (!text.startsWith("{") && !text.startsWith("[")) {
+    return parseCsvImport(text);
+  }
 
   let parsed: unknown;
   try {

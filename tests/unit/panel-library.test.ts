@@ -588,7 +588,7 @@ describe("JSON import", () => {
     badInput.dispatchEvent(new Event("change"));
     await vi.waitFor(() => {
       expect(failing.root.querySelector(".ilmt-library-import-status")?.textContent).toBe(
-        "不是有效的词库 JSON",
+        "不是有效的词库 JSON 或 CSV",
       );
     });
     view.destroy();

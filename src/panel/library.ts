@@ -20,7 +20,7 @@ import type {
 const IMPORT_ERRORS: Record<string, string> = {
   "too-large": "文件太大（最多 1 MB）",
   empty: "文件是空的",
-  invalid: "不是有效的词库 JSON",
+  invalid: "不是有效的词库 JSON 或 CSV",
   "no-words": "文件里没有可导入的词",
 };
 
@@ -128,7 +128,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const exports = node("div", "ilmt-library-exports");
   const importInput = node("input", "ilmt-library-import-input");
   importInput.type = "file";
-  importInput.accept = ".json,application/json";
+  importInput.accept = ".json,.csv,application/json,text/csv";
   importInput.hidden = true;
   const importStatus = node("p", "ilmt-library-import-status");
   importStatus.setAttribute("role", "status");
@@ -185,7 +185,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     exports.appendChild(button);
   }
 
-  const importButton = node("button", "ilmt-library-import", "导入 JSON");
+  const importButton = node("button", "ilmt-library-import", "导入 JSON / CSV");
   importButton.type = "button";
   importButton.addEventListener("click", () => importInput.click());
   importInput.addEventListener("change", () => {
