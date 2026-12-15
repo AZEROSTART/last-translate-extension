@@ -480,6 +480,35 @@ describe("keyboard and sources", () => {
   });
 });
 
+describe("study stats strip", () => {
+  it("shows totals, today's reviews, streak and accuracy in the library", async () => {
+    const reviewed = word(1, {
+      dueAt: NOW - HOUR,
+      reviewsCount: 2,
+      correctCount: 1,
+      reviews: [{ at: NOW, grade: "good", box: 1 }],
+    });
+    const store = state(
+      [reviewed, word(2, { status: "mastered", dueAt: null })],
+      localDay(NOW),
+    );
+    store.stats.todayReviewed = 3;
+    const { root, view } = mountLibrary([], { getState: async () => store });
+    await view.refresh();
+    await openLibrary(root);
+
+    const value = (key: string): string | undefined =>
+      root.querySelector(`.ilmt-library-stat[data-stat="${key}"] .ilmt-library-stat-value`)
+        ?.textContent ?? undefined;
+    expect(value("total")).toBe("2");
+    expect(value("mastered")).toBe("1");
+    expect(value("today")).toBe("3");
+    expect(value("streak")).toBe("1 天");
+    expect(value("accuracy")).toBe("50%");
+    view.destroy();
+  });
+});
+
 describe("JSON import", () => {
   it("imports a file, reports counts, and keeps failures readable", async () => {
     const { root, view } = mountLibrary([word(1, { surface: "outlive" })], {

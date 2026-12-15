@@ -1115,6 +1115,35 @@ button:focus-visible {
   color: var(--ilmt-danger, #c0392b);
 }
 
+.ilmt-library-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 6px;
+}
+
+.ilmt-library-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 8px;
+  background: var(--ilmt-input);
+}
+
+.ilmt-library-stat-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ilmt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ilmt-library-stat-label {
+  font-size: 11px;
+  color: var(--ilmt-muted);
+}
+
 .ilmt-library-search {
   flex: 1;
   min-width: 130px;

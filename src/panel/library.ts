@@ -5,6 +5,7 @@
  */
 
 import { formatDueLabel } from "../shared/srs";
+import { computeLearningStats } from "../shared/learning-stats";
 import {
   primaryMeaning,
   safeHttpUrl,
@@ -99,6 +100,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const importStatus = node("p", "ilmt-library-import-status");
   importStatus.setAttribute("role", "status");
   importStatus.hidden = true;
+  const stats = node("div", "ilmt-library-stats");
   const list = node("div", "ilmt-library-list");
 
   let all: LearningState | null = null;
@@ -155,7 +157,29 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   });
   exports.append(importButton, importInput);
   toolbar.append(filters, search, exports);
-  element.append(toolbar, importStatus, list);
+  element.append(toolbar, importStatus, stats, list);
+
+  function renderStats(): void {
+    stats.replaceChildren();
+    if (!all) return;
+    const summary = computeLearningStats(all, options.now());
+    const metrics: Array<[string, string, string]> = [
+      ["total", "收录", String(summary.total)],
+      ["mastered", "已毕业", String(summary.mastered)],
+      ["today", "今日复习", String(summary.reviewedToday)],
+      ["streak", "连续天数", `${summary.streakDays} 天`],
+      ["accuracy", "正确率", summary.accuracy === null ? "—" : `${summary.accuracy}%`],
+    ];
+    for (const [key, label, value] of metrics) {
+      const card = node("div", "ilmt-library-stat");
+      card.dataset.stat = key;
+      card.append(
+        node("span", "ilmt-library-stat-value", value),
+        node("span", "ilmt-library-stat-label", label),
+      );
+      stats.appendChild(card);
+    }
+  }
 
   function showImportStatus(text: string, ok: boolean): void {
     importStatus.textContent = text;
@@ -404,6 +428,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   }
 
   function renderList(): void {
+    renderStats();
     list.replaceChildren();
     if (!all) return;
     const words = filterLibraryWords(all.words, { filter, query });
