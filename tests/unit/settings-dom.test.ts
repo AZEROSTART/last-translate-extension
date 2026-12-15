@@ -641,6 +641,95 @@ it("activates the quantum teal theme", async () => {
   expect(document.documentElement.dataset.theme).toBe("quantum");
 });
 
+describe("preferences backup UI", () => {
+  it("exports preferences without the API key and imports a backup while keeping providers", async () => {
+    class FakeBlob {
+      constructor(
+        public parts: string[],
+        public options: { type: string },
+      ) {}
+      get type(): string {
+        return this.options.type;
+      }
+    }
+    const createObjectURL = vi.fn((_blob: unknown) => "blob:prefs");
+    const revokeObjectURL = vi.fn();
+    const originalBlob = globalThis.Blob;
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    vi.stubGlobal("Blob", FakeBlob as unknown as typeof Blob);
+    URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+    const downloaded: { name?: string } = {};
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloaded.name = this.download;
+      });
+
+    await seed({
+      providers: [p1],
+      activeProviderId: p1.id,
+      targetLang: "zh-CN",
+      dailyGoal: 20,
+      theme: "light",
+    });
+    await boot();
+
+    click(".global-export-settings");
+    const blob = createObjectURL.mock.calls[0][0] as unknown as FakeBlob;
+    expect(blob.type).toBe("application/json;charset=utf-8");
+    expect(blob.parts[0]).toContain('"targetLang": "zh-CN"');
+    expect(blob.parts[0]).not.toContain(p1.apiKey);
+    expect(downloaded.name).toMatch(/^ilmt-preferences-\d{4}-\d{2}-\d{2}\.json$/);
+
+    const backup = JSON.stringify({
+      kind: "ilmt-preferences",
+      version: 1,
+      settings: {
+        targetLang: "ja",
+        dailyGoal: 45,
+        theme: "dark",
+        siteRules: { "example.test": "never" },
+        providers: [],
+      },
+    });
+    const input = document.querySelector<HTMLInputElement>(".global-import-settings-input")!;
+    Object.defineProperty(input, "files", {
+      value: [new File([backup], "prefs.json", { type: "application/json" })],
+      configurable: true,
+    });
+    input.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(document.querySelector(".global-import-message")?.textContent).toBe("已导入偏好设置");
+    });
+    const s = await getSettings();
+    expect(s.targetLang).toBe("ja");
+    expect(s.dailyGoal).toBe(45);
+    expect(s.theme).toBe("dark");
+    expect(s.siteRules).toEqual({ "example.test": "never" });
+    expect(s.providers).toEqual([p1]);
+    expect(s.activeProviderId).toBe(p1.id);
+    expect(document.querySelector<HTMLSelectElement>(".global-targetLang")?.value).toBe("ja");
+
+    Object.defineProperty(input, "files", {
+      value: [new File(["not json"], "bad.json", { type: "application/json" })],
+      configurable: true,
+    });
+    input.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(document.querySelector(".global-import-message")?.textContent).toBe(
+        "不是有效的偏好设置文件",
+      );
+    });
+
+    clickSpy.mockRestore();
+    vi.stubGlobal("Blob", originalBlob);
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+  });
+});
+
 describe("model manager navigation", () => {
   it("shows the unselected state when activeProviderId is empty", async () => {
     await seed({ providers: [p1, p2], activeProviderId: "" });

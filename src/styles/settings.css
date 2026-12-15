@@ -538,22 +538,26 @@
 }
 
 .global-cache-message,
-.global-reset-message {
+.global-reset-message,
+.global-import-message {
   font-size: 12px;
 }
 
 .global-cache-message.success,
-.global-reset-message.success {
+.global-reset-message.success,
+.global-import-message.success {
   color: var(--ilmt-success);
 }
 
 .global-cache-message.error,
-.global-reset-message.error {
+.global-reset-message.error,
+.global-import-message.error {
   color: var(--ilmt-danger);
 }
 
 .global-cache-message[hidden],
-.global-reset-message[hidden] {
+.global-reset-message[hidden],
+.global-import-message[hidden] {
   display: none;
 }
 
