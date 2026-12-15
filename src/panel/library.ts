@@ -10,7 +10,18 @@ import {
   safeHttpUrl,
   urlHostname,
 } from "../shared/learning-storage";
-import type { LearningState, LearningWord } from "../shared/types";
+import type {
+  ImportLearningResponse,
+  LearningState,
+  LearningWord,
+} from "../shared/types";
+
+const IMPORT_ERRORS: Record<string, string> = {
+  "too-large": "文件太大（最多 1 MB）",
+  empty: "文件是空的",
+  invalid: "不是有效的词库 JSON",
+  "no-words": "文件里没有可导入的词",
+};
 
 export type LibraryFilter = "all" | "learning" | "mastered";
 
@@ -43,6 +54,7 @@ export interface LibraryViewOptions {
   resetWord(id: string): Promise<LearningState | null>;
   deleteWord(id: string): Promise<LearningState | null>;
   download(format: "csv" | "json"): void;
+  importJson(raw: string): Promise<ImportLearningResponse>;
 }
 
 export interface LibraryController {
@@ -80,6 +92,13 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const filters = node("div", "ilmt-library-filters");
   const search = node("input", "ilmt-library-search");
   const exports = node("div", "ilmt-library-exports");
+  const importInput = node("input", "ilmt-library-import-input");
+  importInput.type = "file";
+  importInput.accept = ".json,application/json";
+  importInput.hidden = true;
+  const importStatus = node("p", "ilmt-library-import-status");
+  importStatus.setAttribute("role", "status");
+  importStatus.hidden = true;
   const list = node("div", "ilmt-library-list");
 
   let all: LearningState | null = null;
@@ -126,8 +145,51 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     exports.appendChild(button);
   }
 
+  const importButton = node("button", "ilmt-library-import", "导入 JSON");
+  importButton.type = "button";
+  importButton.addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", () => {
+    const file = importInput.files?.[0];
+    if (!file) return;
+    void runImport(file);
+  });
+  exports.append(importButton, importInput);
   toolbar.append(filters, search, exports);
-  element.append(toolbar, list);
+  element.append(toolbar, importStatus, list);
+
+  function showImportStatus(text: string, ok: boolean): void {
+    importStatus.textContent = text;
+    importStatus.className = `ilmt-library-import-status ${ok ? "success" : "error"}`;
+    importStatus.hidden = false;
+  }
+
+  async function runImport(file: File): Promise<void> {
+    if (mutatingId) return;
+    mutatingId = "__import__";
+    showImportStatus("导入中…", true);
+    let response: ImportLearningResponse;
+    try {
+      const raw = await file.text();
+      response = await options.importJson(raw);
+    } catch {
+      response = { ok: false, error: "invalid" };
+    } finally {
+      importInput.value = "";
+      mutatingId = null;
+    }
+    if (!response || response.ok !== true) {
+      showImportStatus(IMPORT_ERRORS[response?.error ?? ""] ?? "导入失败 · 再试一次", false);
+      return;
+    }
+    const parts = [`新增 ${response.added} 个`];
+    if (response.updated > 0) parts.push(`更新 ${response.updated} 个`);
+    if (response.skipped > 0) parts.push(`跳过 ${response.skipped} 个`);
+    showImportStatus(`已导入：${parts.join("，")}`, response.added + response.updated > 0);
+    if (response.added + response.updated > 0) {
+      all = response.state;
+      renderList();
+    }
+  }
 
   function renderToolbarState(): void {
     for (const button of filterButtons) {

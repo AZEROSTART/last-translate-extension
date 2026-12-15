@@ -266,6 +266,66 @@ describe("inline claim undo", () => {
     expect((await getLearning()).words[0]).toMatchObject({ status: "learning", box: 0 });
   });
 
+  it("imports JSON vocabulary through the serialized store and reports counts", async () => {
+    await handleLearningMessage(learn);
+    const exported = JSON.stringify({
+      version: 1,
+      words: [
+        {
+          id: "en:outlive",
+          termLang: "en",
+          surface: "outlive",
+          glosses: [{ lang: "zh", meaning: "旧", source: "translation", at: 1 }],
+          glossLang: "zh",
+          contexts: [],
+          status: "learning",
+          box: 0,
+          dueAt: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          lastSeenAt: 1,
+          reviews: [],
+          reviewsCount: 0,
+          correctCount: 0,
+          checksSinceSpot: 0,
+        },
+        {
+          id: "en:actual",
+          termLang: "en",
+          surface: "actual",
+          glosses: [{ lang: "zh", meaning: "实际的", source: "translation", at: 2 }],
+          glossLang: "zh",
+          contexts: [],
+          status: "learning",
+          box: 0,
+          dueAt: 2,
+          createdAt: 2,
+          updatedAt: 2,
+          lastSeenAt: 2,
+          reviews: [],
+          reviewsCount: 0,
+          correctCount: 0,
+          checksSinceSpot: 0,
+        },
+      ],
+    });
+    expect(isLearningMessageType("import-learning")).toBe(true);
+    const response = (await handleLearningMessage({ type: "import-learning", raw: exported })) as {
+      ok: true;
+      added: number;
+      updated: number;
+      skipped: number;
+      state: { words: Array<{ id: string }> };
+    };
+    expect(response).toMatchObject({ ok: true, added: 1, updated: 0, skipped: 1 });
+    expect(response.state.words.map((item) => item.id)).toContain("en:actual");
+    expect((await getLearning()).words).toHaveLength(2);
+    expect(await handleLearningMessage({ type: "import-learning", raw: "{" })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+  });
+
   it("treats update-word and reset-word as learning messages", async () => {
     expect(isLearningMessageType("update-word")).toBe(true);
     expect(isLearningMessageType("reset-word")).toBe(true);

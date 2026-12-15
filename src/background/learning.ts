@@ -7,10 +7,13 @@ import {
   undoReviewAnswer,
   updateWordMeaning,
 } from "../shared/learning-storage";
+import { mergeImportedLearning, parseLearningImport } from "../shared/learning-import";
 import { formatDueLabel } from "../shared/srs";
 import type {
   DeleteWordMessage,
   DeleteWordResponse,
+  ImportLearningMessage,
+  ImportLearningResponse,
   LearnWordMessage,
   LearnWordResponse,
   MnemonicMessage,
@@ -41,6 +44,7 @@ const LEARNING_TYPES = new Set([
   "review-answer",
   "review-undo",
   "get-learning",
+  "import-learning",
   "lookup-gloss",
   "mnemonic",
 ]);
@@ -158,6 +162,34 @@ export async function handleLearningMessage(
     }
     case "get-learning":
       return { ok: true, state: await getLearning() };
+    case "import-learning": {
+      const input = msg as ImportLearningMessage;
+      if (typeof input.raw !== "string") {
+        return { ok: false, error: "invalid" } satisfies ImportLearningResponse;
+      }
+      const parsed = parseLearningImport(input.raw);
+      if (!parsed.ok) {
+        return { ok: false, error: parsed.error } satisfies ImportLearningResponse;
+      }
+      const now = Date.now();
+      const merged = await runLearningUpdate((state) => {
+        const next = mergeImportedLearning(
+          state,
+          parsed.value.state,
+          now,
+          parsed.value.skipped,
+        );
+        return { state: next.state, result: next };
+      });
+      void refreshBadge();
+      return {
+        ok: true,
+        state: merged.state,
+        added: merged.added,
+        updated: merged.updated,
+        skipped: merged.skipped,
+      } satisfies ImportLearningResponse;
+    }
     case "lookup-gloss":
       return { ok: false, reason: "not-implemented" };
     case "mnemonic": {

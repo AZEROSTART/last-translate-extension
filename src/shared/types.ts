@@ -449,6 +449,24 @@ export interface GetLearningResponse {
   state: LearningState;
 }
 
+/** Side panel → background: merge a local vocabulary JSON export. */
+export interface ImportLearningMessage {
+  type: "import-learning";
+  raw: string;
+}
+
+export type ImportLearningFailure = "too-large" | "empty" | "invalid" | "no-words";
+
+export type ImportLearningResponse =
+  | {
+      ok: true;
+      state: LearningState;
+      added: number;
+      updated: number;
+      skipped: number;
+    }
+  | { ok: false; error: ImportLearningFailure };
+
 /** Reserved: backfill one gloss. V1 answers `{ ok: false, reason: "not-implemented" }`. */
 export interface LookupGlossMessage {
   type: "lookup-gloss";

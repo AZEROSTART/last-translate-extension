@@ -20,6 +20,8 @@ import { dueCount, formatDueLabel, isDue } from "../shared/srs";
 import type {
   DeleteWordMessage,
   DeleteWordResponse,
+  ImportLearningMessage,
+  ImportLearningResponse,
   LearningGrade,
   LearningState,
   LearningWord,
@@ -83,6 +85,8 @@ export interface ReviewDeps {
   deleteWord(message: DeleteWordMessage): Promise<DeleteWordResponse>;
   /** Write the vocabulary to a local file; never touches the network. */
   download(format: "csv" | "json"): void;
+  /** Merge a local JSON import into the store through the background. */
+  importLearning(message: ImportLearningMessage): Promise<ImportLearningResponse>;
   now(): number;
 }
 
@@ -157,6 +161,15 @@ async function defaultDeleteWord(message: DeleteWordMessage): Promise<DeleteWord
     return (response ?? { ok: false }) as DeleteWordResponse;
   } catch {
     return { ok: false };
+  }
+}
+
+async function defaultImportLearning(message: ImportLearningMessage): Promise<ImportLearningResponse> {
+  try {
+    const response = await chrome.runtime.sendMessage(message);
+    return (response ?? { ok: false, error: "invalid" }) as ImportLearningResponse;
+  } catch {
+    return { ok: false, error: "invalid" };
   }
 }
 
@@ -342,6 +355,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     updateWord: over.updateWord ?? defaultUpdateWord,
     resetWord: over.resetWord ?? defaultResetWord,
     deleteWord: over.deleteWord ?? defaultDeleteWord,
+    importLearning: over.importLearning ?? defaultImportLearning,
     download:
       over.download ??
       ((format) => {
@@ -1012,6 +1026,15 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
         return response.ok === true ? reconcileDeleted(id) : null;
       },
       download: deps.download,
+      importJson: async (raw: string) => {
+        const response = await deps.importLearning({ type: "import-learning", raw });
+        if (response.ok === true) {
+          state.all = response.state;
+          state.queue = buildReviewQueue(response.state, { termLang: ALL, now: deps.now() });
+          state.total = state.answered + state.queue.length;
+        }
+        return response;
+      },
     };
   }
 

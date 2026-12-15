@@ -1077,7 +1077,8 @@ button:focus-visible {
 }
 
 .ilmt-library-filter,
-.ilmt-library-export {
+.ilmt-library-export,
+.ilmt-library-import {
   appearance: none;
   min-height: 32px;
   border: 1px solid var(--ilmt-border-soft);
@@ -1095,8 +1096,23 @@ button:focus-visible {
   color: var(--ilmt-accent);
 }
 
-.ilmt-library-export {
+.ilmt-library-export,
+.ilmt-library-import {
   border-radius: 8px;
+}
+
+.ilmt-library-import-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ilmt-muted);
+}
+
+.ilmt-library-import-status.success {
+  color: var(--ilmt-accent);
+}
+
+.ilmt-library-import-status.error {
+  color: var(--ilmt-danger, #c0392b);
 }
 
 .ilmt-library-search {

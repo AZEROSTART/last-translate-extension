@@ -480,6 +480,56 @@ describe("keyboard and sources", () => {
   });
 });
 
+describe("JSON import", () => {
+  it("imports a file, reports counts, and keeps failures readable", async () => {
+    const { root, view } = mountLibrary([word(1, { surface: "outlive" })], {
+      importLearning: async () => ({
+        ok: true,
+        state: state([
+          word(1, { surface: "outlive" }),
+          word(2, { surface: "actual", glosses: [{ lang: "zh", meaning: "实际的", source: "translation", at: NOW }] }),
+        ]),
+        added: 1,
+        updated: 0,
+        skipped: 1,
+      }),
+    });
+    await view.refresh();
+    await openLibrary(root);
+
+    const input = root.querySelector<HTMLInputElement>(".ilmt-library-import-input")!;
+    const file = new File(['{"version":1,"words":[]}'], "vocab.json", { type: "application/json" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    input.dispatchEvent(new Event("change"));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-import-status")?.textContent).toBe(
+        "已导入：新增 1 个，跳过 1 个",
+      );
+    });
+    expect(rows(root)).toHaveLength(2);
+
+    const failing = mountLibrary([word(1)], {
+      importLearning: async () => ({ ok: false, error: "invalid" }),
+    });
+    await failing.view.refresh();
+    await openLibrary(failing.root);
+    const badInput = failing.root.querySelector<HTMLInputElement>(".ilmt-library-import-input")!;
+    Object.defineProperty(badInput, "files", {
+      value: [new File(["oops"], "bad.json", { type: "application/json" })],
+      configurable: true,
+    });
+    badInput.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(failing.root.querySelector(".ilmt-library-import-status")?.textContent).toBe(
+        "不是有效的词库 JSON",
+      );
+    });
+    view.destroy();
+    failing.view.destroy();
+  });
+});
+
 describe("createLibraryView", () => {
   it("renders an empty note without a state", () => {
     const controller = createLibraryView({
@@ -489,6 +539,7 @@ describe("createLibraryView", () => {
       resetWord: async () => null,
       deleteWord: async () => null,
       download: () => {},
+      importJson: async () => ({ ok: false, error: "invalid" }),
     });
     controller.sync(state([]));
     expect(controller.element.querySelector(".ilmt-library-empty")?.textContent).toBe(
