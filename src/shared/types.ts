@@ -400,6 +400,16 @@ export type ResetWordResponse =
   | { ok: true; word: LearningWord }
   | { ok: false };
 
+/** Side panel → background: put a just-deleted card back (library undo). */
+export interface RestoreWordMessage {
+  type: "restore-word";
+  word: LearningWord;
+}
+
+export type RestoreWordResponse =
+  | { ok: true; word: LearningWord }
+  | { ok: false };
+
 /** Side panel → background: record one self-assessment. */
 export interface ReviewAnswerMessage {
   type: "review-answer";

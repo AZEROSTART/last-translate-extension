@@ -5,11 +5,14 @@ import {
   deleteWord as deleteWordFromState,
   localDay,
   resetWord as resetWordInState,
+  restoreWord as restoreWordInState,
   updateWordMeaning,
 } from "../../src/shared/learning-storage";
 import type {
   LearningState,
   LearningWord,
+  RestoreWordMessage,
+  RestoreWordResponse,
   UpdateWordMessage,
   UpdateWordResponse,
 } from "../../src/shared/types";
@@ -72,12 +75,21 @@ function mountLibrary(words: LearningWord[], over: Partial<ReviewOptions> = {}) 
     current = next.state;
     return { ok: true as const };
   });
+  const restoreWord = vi.fn(
+    async (message: RestoreWordMessage): Promise<RestoreWordResponse> => {
+      const next = restoreWordInState(current, message.word, NOW);
+      if (!next.word) return { ok: false };
+      current = next.state;
+      return { ok: true, word: next.word };
+    },
+  );
   const download = vi.fn();
   const view = mountReview(root, {
     getState: async () => current,
     answer,
     resetWord,
     deleteWord,
+    restoreWord,
     download,
     now: () => NOW,
     updateWord,
@@ -90,6 +102,7 @@ function mountLibrary(words: LearningWord[], over: Partial<ReviewOptions> = {}) 
     updateWord,
     resetWord,
     deleteWord,
+    restoreWord,
     download,
     store: () => current,
   };
@@ -415,7 +428,7 @@ describe("reset and delete", () => {
     view.destroy();
   });
 
-  it("returns to the empty review page after deleting the last word", async () => {
+  it("stays on the library with an empty note after deleting the last word", async () => {
     const { root, view, store } = mountLibrary([word(1)]);
     await view.refresh();
     await openLibrary(root);
@@ -424,11 +437,42 @@ describe("reset and delete", () => {
     root.querySelector<HTMLButtonElement>(".ilmt-library-confirm-delete")!.click();
 
     await vi.waitFor(() => expect(store().words).toHaveLength(0));
-    await vi.waitFor(() => {
-      expect(root.querySelector(".ilmt-review-done-title")?.textContent).toBe("还没有收录的词");
-    });
-    expect(root.querySelector(".ilmt-library")).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector(".ilmt-library-undo-text")?.textContent).toBe("已删除「word1」"));
+    expect(root.querySelector(".ilmt-library-empty")?.textContent).toBe("没有匹配的词");
     expect(root.querySelector(".ilmt-review-library-toggle")).toBeNull();
+    view.destroy();
+  });
+
+  it("restores a deleted card from the inline undo bar, and retries a failure", async () => {
+    const { root, view, store, restoreWord } = mountLibrary([word(1), word(2)]);
+    await view.refresh();
+    await openLibrary(root);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-delete")!.click();
+    root.querySelector<HTMLButtonElement>(".ilmt-library-confirm-delete")!.click();
+    await vi.waitFor(() => expect(store().words).toHaveLength(1));
+    await vi.waitFor(() =>
+      expect(root.querySelector<HTMLElement>(".ilmt-library-undo")!.hidden).toBe(false),
+    );
+    expect(root.querySelector(".ilmt-library-undo-text")?.textContent).toBe("已删除「word1」");
+    expect(rows(root)).toHaveLength(1);
+
+    restoreWord.mockResolvedValueOnce({ ok: false });
+    root.querySelector<HTMLButtonElement>(".ilmt-library-undo-delete")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-undo-error")?.textContent).toBe(
+        "撤销失败 · 再试一次",
+      );
+    });
+    expect(store().words).toHaveLength(1);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-undo-delete")!.click();
+    await vi.waitFor(() => expect(rows(root)).toHaveLength(2));
+    expect(restoreWord).toHaveBeenLastCalledWith({
+      type: "restore-word",
+      word: expect.objectContaining({ id: "en:word1", surface: "word1" }),
+    });
+    expect((root.querySelector<HTMLElement>(".ilmt-library-undo") as HTMLElement).hidden).toBe(true);
     view.destroy();
   });
 });
@@ -692,6 +736,7 @@ describe("createLibraryView", () => {
       updateWord: async () => null,
       resetWord: async () => null,
       deleteWord: async () => null,
+      restoreWord: async () => null,
       download: () => {},
       importJson: async () => ({ ok: false, error: "invalid" }),
       dailyGoal: () => 20,

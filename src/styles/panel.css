@@ -1160,6 +1160,50 @@ button:focus-visible {
   color: var(--ilmt-accent);
 }
 
+.ilmt-library-undo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 8px;
+  background: var(--ilmt-input);
+}
+
+.ilmt-library-undo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ilmt-library-undo-text {
+  font-size: 12px;
+  color: var(--ilmt-muted);
+}
+
+.ilmt-library-undo-delete {
+  appearance: none;
+  border: 0;
+  padding: 0 2px;
+  background: none;
+  color: var(--ilmt-accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ilmt-library-undo-delete:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ilmt-library-undo-error {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ilmt-danger, #c0392b);
+}
+
 .ilmt-library-goal-meter,
 .ilmt-review-goal-meter {
   width: 100%;

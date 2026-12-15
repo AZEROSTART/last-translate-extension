@@ -597,6 +597,27 @@ export function deleteWord(state: LearningState, id: string, now: number): Delet
   };
 }
 
+/**
+ * Put a deleted card back exactly as it was, as long as its id is absent and
+ * the store still has room. The raw payload is re-parsed through the same
+ * sanitizer every stored word uses.
+ */
+export function restoreWord(
+  state: LearningState,
+  rawWord: unknown,
+  now: number,
+): { state: LearningState; word: LearningWord | null } {
+  const parsed = parseLearningState({ version: 1, words: [rawWord] });
+  const word = parsed.words[0];
+  if (!word) return { state, word: null };
+  if (state.words.some((item) => item.id === word.id)) return { state, word: null };
+  if (state.words.length >= MAX_WORDS) return { state, word: null };
+  return {
+    state: { ...state, words: [...state.words, word], updatedAt: now },
+    word,
+  };
+}
+
 export async function getLearning(): Promise<LearningState> {
   const stored = (await chrome.storage.local.get(LEARNING_KEY))[LEARNING_KEY];
   return parseLearningState(stored);

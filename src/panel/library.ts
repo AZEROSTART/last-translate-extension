@@ -74,6 +74,7 @@ export interface LibraryViewOptions {
   updateWord(id: string, meaning: string, glossLang?: string): Promise<LearningState | null>;
   resetWord(id: string): Promise<LearningState | null>;
   deleteWord(id: string): Promise<LearningState | null>;
+  restoreWord(word: LearningWord): Promise<LearningState | null>;
   download(format: "csv" | "json"): void;
   importJson(raw: string): Promise<ImportLearningResponse>;
   dailyGoal(): number;
@@ -162,6 +163,9 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const stats = node("div", "ilmt-library-stats");
   const goalBox = node("div", "ilmt-library-goal");
   goalBox.hidden = true;
+  const undoBar = node("div", "ilmt-library-undo");
+  undoBar.setAttribute("role", "status");
+  undoBar.hidden = true;
   const list = node("div", "ilmt-library-list");
 
   let all: LearningState | null = null;
@@ -173,6 +177,8 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   let errorId: string | null = null;
   let errorText = "";
   let mutatingId: string | null = null;
+  let deletedWord: LearningWord | null = null;
+  let undoError = "";
 
   const filterButtons: HTMLButtonElement[] = [];
   for (const [value, label] of FILTERS) {
@@ -223,7 +229,49 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   });
   exports.append(importButton, importInput);
   toolbar.append(filters, search, sort, exports);
-  element.append(toolbar, importStatus, stats, goalBox, list);
+  element.append(toolbar, importStatus, stats, goalBox, undoBar, list);
+
+  function renderUndo(): void {
+    undoBar.replaceChildren();
+    if (!deletedWord) {
+      undoBar.hidden = true;
+      return;
+    }
+    undoBar.hidden = false;
+    const busy = mutatingId !== null;
+    const row = node("div", "ilmt-library-undo-row");
+    row.appendChild(node("span", "ilmt-library-undo-text", `已删除「${deletedWord.surface}」`));
+    const undo = node("button", "ilmt-library-undo-delete", "撤销");
+    undo.type = "button";
+    undo.disabled = busy;
+    undo.addEventListener("click", () => void undoDelete());
+    row.appendChild(undo);
+    undoBar.appendChild(row);
+    if (undoError) {
+      const error = node("p", "ilmt-library-undo-error", undoError);
+      error.setAttribute("role", "alert");
+      undoBar.appendChild(error);
+    }
+  }
+
+  async function undoDelete(): Promise<void> {
+    const word = deletedWord;
+    if (!word || mutatingId) return;
+    mutatingId = word.id;
+    undoError = "";
+    renderUndo();
+    const next = await options.restoreWord(word);
+    mutatingId = null;
+    if (!next) {
+      undoError = "撤销失败 · 再试一次";
+      renderUndo();
+      return;
+    }
+    all = next;
+    deletedWord = null;
+    renderUndo();
+    renderList();
+  }
 
   function renderGoal(summary: ReturnType<typeof computeLearningStats>): void {
     goalBox.replaceChildren();
@@ -383,6 +431,9 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     all = next;
     confirmingId = null;
     editingId = null;
+    deletedWord = word;
+    undoError = "";
+    renderUndo();
     renderList();
   }
 
@@ -584,7 +635,10 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       editingId = null;
       confirmingId = null;
       mutatingId = null;
+      deletedWord = null;
+      undoError = "";
       clearError();
+      renderUndo();
       renderList();
     },
   };

@@ -326,6 +326,29 @@ describe("inline claim undo", () => {
     });
   });
 
+  it("restores a deleted word after deleting it, but never duplicates or accepts junk", async () => {
+    await handleLearningMessage(learn);
+    const before = (await getLearning()).words[0];
+    expect(await handleLearningMessage({ type: "delete-word", id: before.id })).toEqual({ ok: true });
+    expect((await getLearning()).words).toHaveLength(0);
+
+    expect(isLearningMessageType("restore-word")).toBe(true);
+    const restored = (await handleLearningMessage({ type: "restore-word", word: before })) as {
+      ok: true;
+      word: { id: string; box: number; dueAt: number };
+    };
+    expect(restored.ok).toBe(true);
+    expect(restored.word).toMatchObject({ id: before.id, box: before.box, dueAt: before.dueAt });
+    expect((await getLearning()).words).toHaveLength(1);
+
+    expect(await handleLearningMessage({ type: "restore-word", word: before })).toEqual({
+      ok: false,
+    });
+    expect(await handleLearningMessage({ type: "restore-word", word: { bogus: true } })).toEqual({
+      ok: false,
+    });
+  });
+
   it("treats update-word and reset-word as learning messages", async () => {
     expect(isLearningMessageType("update-word")).toBe(true);
     expect(isLearningMessageType("reset-word")).toBe(true);

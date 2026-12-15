@@ -4,6 +4,7 @@ import {
   getLearning,
   mergeLearnedWord,
   resetWord,
+  restoreWord,
   undoReviewAnswer,
   updateWordMeaning,
 } from "../shared/learning-storage";
@@ -19,6 +20,8 @@ import type {
   MnemonicMessage,
   ResetWordMessage,
   ResetWordResponse,
+  RestoreWordMessage,
+  RestoreWordResponse,
   ReviewAnswerMessage,
   ReviewAnswerResponse,
   ReviewUndoMessage,
@@ -39,6 +42,7 @@ export interface LearningDeps {
 const LEARNING_TYPES = new Set([
   "learn-word",
   "delete-word",
+  "restore-word",
   "update-word",
   "reset-word",
   "review-answer",
@@ -95,6 +99,17 @@ export async function handleLearningMessage(
       if (!result.deleted) return { ok: false } satisfies DeleteWordResponse;
       void refreshBadge();
       return { ok: true } satisfies DeleteWordResponse;
+    }
+    case "restore-word": {
+      const input = msg as RestoreWordMessage;
+      const now = Date.now();
+      const restored = await runLearningUpdate((state) => {
+        const next = restoreWord(state, input.word, now);
+        return { state: next.state, result: next.word };
+      });
+      if (!restored) return { ok: false } satisfies RestoreWordResponse;
+      void refreshBadge();
+      return { ok: true, word: restored } satisfies RestoreWordResponse;
     }
     case "update-word": {
       const input = msg as UpdateWordMessage;

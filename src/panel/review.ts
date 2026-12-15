@@ -28,6 +28,8 @@ import type {
   MnemonicResponse,
   ResetWordMessage,
   ResetWordResponse,
+  RestoreWordMessage,
+  RestoreWordResponse,
   ReviewAnswerMessage,
   ReviewAnswerResponse,
   ReviewUndoFailure,
@@ -83,6 +85,7 @@ export interface ReviewDeps {
   updateWord(message: UpdateWordMessage): Promise<UpdateWordResponse>;
   resetWord(message: ResetWordMessage): Promise<ResetWordResponse>;
   deleteWord(message: DeleteWordMessage): Promise<DeleteWordResponse>;
+  restoreWord(message: RestoreWordMessage): Promise<RestoreWordResponse>;
   /** Write the vocabulary to a local file; never touches the network. */
   download(format: "csv" | "json"): void;
   /** Merge a local JSON/CSV import into the store through the background. */
@@ -161,6 +164,15 @@ async function defaultDeleteWord(message: DeleteWordMessage): Promise<DeleteWord
   try {
     const response = await chrome.runtime.sendMessage(message);
     return (response ?? { ok: false }) as DeleteWordResponse;
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function defaultRestoreWord(message: RestoreWordMessage): Promise<RestoreWordResponse> {
+  try {
+    const response = await chrome.runtime.sendMessage(message);
+    return (response ?? { ok: false }) as RestoreWordResponse;
   } catch {
     return { ok: false };
   }
@@ -361,6 +373,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     updateWord: over.updateWord ?? defaultUpdateWord,
     resetWord: over.resetWord ?? defaultResetWord,
     deleteWord: over.deleteWord ?? defaultDeleteWord,
+    restoreWord: over.restoreWord ?? defaultRestoreWord,
     importLearning: over.importLearning ?? defaultImportLearning,
     dailyGoal: over.dailyGoal ?? (() => 20),
     download:
@@ -1004,7 +1017,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     return state.all;
   }
 
-  /** Drop a word from every in-memory list; an empty library returns to review. */
+  /** Drop a word from every in-memory list; an empty review queue shows its empty state. */
   function reconcileDeleted(id: string): LearningState | null {
     if (!state.all) return null;
     const wasCurrent = current()?.id === id;
@@ -1023,7 +1036,15 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       state.phase = "prompt";
     }
     state.total = state.answered + state.queue.length;
-    if (state.all.words.length === 0) {
+    if (state.viewMode === "library") {
+      // Keep the library open even after the last card is deleted, so the
+      // inline undo bar stays reachable.
+      render();
+    } else if (state.all.words.length === 0) {
+      pendingGrade = null;
+      draft = "";
+      activeContextIndex = 0;
+      state.phase = "prompt";
       state.viewMode = "review";
       state.ended = false;
       state.answered = 0;
@@ -1031,7 +1052,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       state.receipt = null;
       state.graduated = [];
       render();
-    } else if (state.viewMode === "library") {
+    } else {
       render();
     }
     return state.all;
@@ -1057,6 +1078,10 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       deleteWord: async (id: string) => {
         const response = await deps.deleteWord({ type: "delete-word", id });
         return response.ok === true ? reconcileDeleted(id) : null;
+      },
+      restoreWord: async (word: LearningWord) => {
+        const response = await deps.restoreWord({ type: "restore-word", word });
+        return response.ok === true ? reconcileWord(response.word) : null;
       },
       download: deps.download,
       dailyGoal: deps.dailyGoal,
