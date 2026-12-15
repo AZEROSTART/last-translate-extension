@@ -273,6 +273,29 @@ describe("multi-language meanings", () => {
   });
 });
 
+describe("due filter", () => {
+  it("shows only learning cards whose due time has passed", async () => {
+    const words = [
+      word(1, { id: "en:due", surface: "due", dueAt: NOW - HOUR }),
+      word(2, { id: "en:later", surface: "later", dueAt: NOW + HOUR }),
+      word(3, { id: "en:kept", surface: "kept", status: "mastered", dueAt: null }),
+    ];
+    expect(
+      filterLibraryWords(words, { filter: "due", query: "", now: NOW }).map((item) => item.id),
+    ).toEqual(["en:due"]);
+
+    const { root, view } = mountLibrary(words);
+    await view.refresh();
+    await openLibrary(root);
+    const button = root.querySelector<HTMLButtonElement>('[data-filter="due"]')!;
+    expect(button.textContent).toBe("已到期");
+    button.click();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:due"]);
+    view.destroy();
+  });
+});
+
 describe("search across contexts", () => {
   it("matches source sentences, page titles and URLs as well as surface and meaning", () => {
     const words = [

@@ -4,7 +4,7 @@
  * search box never loses focus — not even when storage syncs underneath.
  */
 
-import { formatDueLabel } from "../shared/srs";
+import { formatDueLabel, isDue } from "../shared/srs";
 import { computeLearningStats } from "../shared/learning-stats";
 import {
   primaryMeaning,
@@ -24,7 +24,7 @@ const IMPORT_ERRORS: Record<string, string> = {
   "no-words": "文件里没有可导入的词",
 };
 
-export type LibraryFilter = "all" | "learning" | "mastered";
+export type LibraryFilter = "all" | "learning" | "mastered" | "due";
 export type LibrarySort = "newest" | "alphabetical" | "due" | "reviews";
 
 export interface LibraryQuery {
@@ -33,16 +33,22 @@ export interface LibraryQuery {
   sort?: LibrarySort;
   /** Term language code, or "all". */
   lang?: string;
+  /** Clock used by the "due" filter; defaults to Date.now(). */
+  now?: number;
 }
 
 /** Filtered, sorted with a stable id tie-break. Default order is newest first. */
 export function filterLibraryWords(
   words: readonly LearningWord[],
-  { filter, query, sort = "newest", lang = "all" }: LibraryQuery,
+  { filter, query, sort = "newest", lang = "all", now = Date.now() }: LibraryQuery,
 ): LearningWord[] {
   const needle = query.trim().toLocaleLowerCase();
   const filtered = words
-    .filter((word) => filter === "all" || word.status === filter)
+    .filter((word) => {
+      if (filter === "all") return true;
+      if (filter === "due") return isDue(word, now);
+      return word.status === filter;
+    })
     .filter((word) => lang === "all" || word.termLang === lang)
     .filter(
       (word) =>
@@ -99,6 +105,7 @@ const FILTERS: Array<[LibraryFilter, string]> = [
   ["all", "全部"],
   ["learning", "学习中"],
   ["mastered", "已毕业"],
+  ["due", "已到期"],
 ];
 
 const EXTRA_GLOSS_LANGS = ["zh-CN", "en", "ja", "es", "fr"];
@@ -657,6 +664,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       query,
       sort: sortOrder,
       lang: langFilter,
+      now: options.now(),
     });
     if (words.length === 0) {
       list.appendChild(node("p", "ilmt-library-empty", "没有匹配的词"));
