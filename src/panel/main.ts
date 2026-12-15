@@ -375,6 +375,7 @@ function showView(view: "chat" | "review"): void {
     if (!review) {
       review = mountReview(reviewView, {
         defaultGlossLang: () => panelSettings?.reviewAnswerLang ?? "",
+        dailyGoal: () => panelSettings?.dailyGoal ?? 20,
       });
     }
     void review.refresh();

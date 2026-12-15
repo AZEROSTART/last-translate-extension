@@ -1144,6 +1144,45 @@ button:focus-visible {
   color: var(--ilmt-muted);
 }
 
+.ilmt-library-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ilmt-library-goal-text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ilmt-muted);
+}
+
+.ilmt-library-goal[data-done="true"] .ilmt-library-goal-text {
+  color: var(--ilmt-accent);
+}
+
+.ilmt-library-goal-meter,
+.ilmt-review-goal-meter {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--ilmt-accent);
+}
+
+.ilmt-review-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 8px;
+}
+
+.ilmt-review-goal-text {
+  font-size: 11px;
+  color: var(--ilmt-muted);
+}
+
+.ilmt-review-goal[data-done="true"] .ilmt-review-goal-text {
+  color: var(--ilmt-accent);
+}
+
 .ilmt-library-search {
   flex: 1;
   min-width: 130px;

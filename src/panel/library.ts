@@ -76,6 +76,7 @@ export interface LibraryViewOptions {
   deleteWord(id: string): Promise<LearningState | null>;
   download(format: "csv" | "json"): void;
   importJson(raw: string): Promise<ImportLearningResponse>;
+  dailyGoal(): number;
 }
 
 export interface LibraryController {
@@ -134,6 +135,8 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   importStatus.setAttribute("role", "status");
   importStatus.hidden = true;
   const stats = node("div", "ilmt-library-stats");
+  const goalBox = node("div", "ilmt-library-goal");
+  goalBox.hidden = true;
   const list = node("div", "ilmt-library-list");
 
   let all: LearningState | null = null;
@@ -195,7 +198,30 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   });
   exports.append(importButton, importInput);
   toolbar.append(filters, search, sort, exports);
-  element.append(toolbar, importStatus, stats, list);
+  element.append(toolbar, importStatus, stats, goalBox, list);
+
+  function renderGoal(summary: ReturnType<typeof computeLearningStats>): void {
+    goalBox.replaceChildren();
+    const goal = Math.max(0, Math.trunc(options.dailyGoal()));
+    if (goal <= 0) {
+      goalBox.hidden = true;
+      return;
+    }
+    goalBox.hidden = false;
+    const done = summary.reviewedToday;
+    goalBox.dataset.done = String(done >= goal);
+    const line = node(
+      "p",
+      "ilmt-library-goal-text",
+      done >= goal ? `今日目标 ${done}/${goal} · 已达成` : `今日目标 ${done}/${goal}`,
+    );
+    const meter = document.createElement("progress");
+    meter.className = "ilmt-library-goal-meter";
+    meter.setAttribute("aria-label", "每日复习目标");
+    meter.max = goal;
+    meter.value = Math.min(done, goal);
+    goalBox.append(line, meter);
+  }
 
   function renderStats(): void {
     stats.replaceChildren();
@@ -217,6 +243,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       );
       stats.appendChild(card);
     }
+    renderGoal(summary);
   }
 
   function showImportStatus(text: string, ok: boolean): void {

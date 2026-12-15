@@ -517,6 +517,39 @@ describe("keyboard and sources", () => {
   });
 });
 
+describe("daily goal progress", () => {
+  it("shows goal progress in review and the library, and hides it for goal 0", async () => {
+    const store = state([word(1)], localDay(NOW));
+    store.stats.todayReviewed = 3;
+    const { root, view } = mountLibrary([], {
+      getState: async () => store,
+      dailyGoal: () => 3,
+    });
+    await view.refresh();
+
+    const line = root.querySelector<HTMLElement>(".ilmt-review-goal")!;
+    expect(root.querySelector(".ilmt-review-goal-text")?.textContent).toBe(
+      "今日目标 3/3 · 已达成",
+    );
+    expect(line.dataset.done).toBe("true");
+    expect(root.querySelector<HTMLProgressElement>(".ilmt-review-goal-meter")?.value).toBe(3);
+
+    await openLibrary(root);
+    expect(root.querySelector(".ilmt-library-goal-text")?.textContent).toBe(
+      "今日目标 3/3 · 已达成",
+    );
+    expect(root.querySelector<HTMLProgressElement>(".ilmt-library-goal-meter")?.max).toBe(3);
+    view.destroy();
+
+    const hidden = mountLibrary([word(1)], { dailyGoal: () => 0 });
+    await hidden.view.refresh();
+    expect(hidden.root.querySelector(".ilmt-review-goal")).toBeNull();
+    await openLibrary(hidden.root);
+    expect((hidden.root.querySelector(".ilmt-library-goal") as HTMLElement).hidden).toBe(true);
+    hidden.view.destroy();
+  });
+});
+
 describe("study stats strip", () => {
   it("shows totals, today's reviews, streak and accuracy in the library", async () => {
     const reviewed = word(1, {
@@ -606,6 +639,7 @@ describe("createLibraryView", () => {
       deleteWord: async () => null,
       download: () => {},
       importJson: async () => ({ ok: false, error: "invalid" }),
+      dailyGoal: () => 20,
     });
     controller.sync(state([]));
     expect(controller.element.querySelector(".ilmt-library-empty")?.textContent).toBe(

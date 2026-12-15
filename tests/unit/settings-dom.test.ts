@@ -748,7 +748,22 @@ describe("per-site rules", () => {
   });
 });
 
-describe("settings refresh fixes", () => {
+describe("daily goal", () => {
+  it("saves the daily goal from the learning settings", async () => {
+    await seed();
+    await boot();
+    setValue(".global-dailyGoal", "35");
+    click(".learning-save");
+    await vi.waitFor(async () => {
+      expect((await getSettings()).dailyGoal).toBe(35);
+    });
+    setValue(".global-dailyGoal", "0");
+    click(".learning-save");
+    await vi.waitFor(async () => {
+      expect((await getSettings()).dailyGoal).toBe(1);
+    });
+  });
+
   it("re-checks the last learning language after normalization", async () => {
     await seed();
     await boot();

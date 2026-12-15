@@ -85,8 +85,10 @@ export interface ReviewDeps {
   deleteWord(message: DeleteWordMessage): Promise<DeleteWordResponse>;
   /** Write the vocabulary to a local file; never touches the network. */
   download(format: "csv" | "json"): void;
-  /** Merge a local JSON import into the store through the background. */
+  /** Merge a local JSON/CSV import into the store through the background. */
   importLearning(message: ImportLearningMessage): Promise<ImportLearningResponse>;
+  /** Daily review target; 0 hides the progress line. */
+  dailyGoal(): number;
   now(): number;
 }
 
@@ -356,6 +358,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     resetWord: over.resetWord ?? defaultResetWord,
     deleteWord: over.deleteWord ?? defaultDeleteWord,
     importLearning: over.importLearning ?? defaultImportLearning,
+    dailyGoal: over.dailyGoal ?? (() => 20),
     download:
       over.download ??
       ((format) => {
@@ -1026,6 +1029,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
         return response.ok === true ? reconcileDeleted(id) : null;
       },
       download: deps.download,
+      dailyGoal: deps.dailyGoal,
       importJson: async (raw: string) => {
         const response = await deps.importLearning({ type: "import-learning", raw });
         if (response.ok === true) {
@@ -1116,6 +1120,27 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     void refresh();
   }
 
+  /** One quiet line: today's target, or a check when it is already met. */
+  function renderGoal(): HTMLElement | null {
+    const goal = Math.max(0, Math.trunc(deps.dailyGoal()));
+    if (goal <= 0) return null;
+    const now = deps.now();
+    const done =
+      state.all && state.all.stats.day === localDay(now) ? Math.max(0, state.all.stats.todayReviewed) : 0;
+    const box = node("div", "ilmt-review-goal");
+    box.dataset.done = String(done >= goal);
+    const text =
+      done >= goal ? `今日目标 ${done}/${goal} · 已达成` : `今日目标 ${done}/${goal}`;
+    box.appendChild(node("span", "ilmt-review-goal-text", text));
+    const meter = document.createElement("progress");
+    meter.className = "ilmt-review-goal-meter";
+    meter.setAttribute("aria-label", "每日复习目标");
+    meter.max = goal;
+    meter.value = Math.min(done, goal);
+    box.appendChild(meter);
+    return box;
+  }
+
   function render(): void {
     if (destroyed) return;
     if (state.viewMode === "library") {
@@ -1136,6 +1161,8 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       toggle.addEventListener("click", enterLibrary);
       container.appendChild(toggle);
     }
+    const goal = renderGoal();
+    if (goal) container.appendChild(goal);
     // The lesson already carries its meaning; the receipt waits for the turn.
     if (state.receipt && state.phase !== "lesson") container.appendChild(renderReceipt());
     if (!current()) {

@@ -127,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minParagraphLength: 10,
   contentOnly: true,
   learningLangs: ["en"],
+  dailyGoal: 20,
   autoClaimOnExplain: true,
   preference: { domain: "general", instructions: "" },
   mascot: { mode: "rotate", enabledIds: [], animations: true },
@@ -187,6 +188,11 @@ export async function getSettings(): Promise<Settings> {
   merged.learningLangs = normalizeLearningLangs(
     (stored as { learningLangs?: unknown } | undefined)?.learningLangs,
   );
+  const goal = (stored as { dailyGoal?: unknown } | undefined)?.dailyGoal;
+  merged.dailyGoal =
+    typeof goal === "number" && Number.isFinite(goal) && goal >= 1
+      ? Math.min(500, Math.trunc(goal))
+      : DEFAULT_SETTINGS.dailyGoal;
   merged.preference = normalizePreference(
     (stored as { preference?: unknown } | undefined)?.preference,
     (stored as { systemPrompt?: unknown } | undefined)?.systemPrompt,

@@ -14,6 +14,18 @@ describe("settings storage", () => {
     expect(s.glossaryEnabled).toBe(true);
   });
 
+  it("defaults the daily goal to 20 and clamps malformed values", async () => {
+    expect((await getSettings()).dailyGoal).toBe(20);
+    await chrome.storage.local.set({ settings: { ...DEFAULT_SETTINGS, dailyGoal: 35 } });
+    expect((await getSettings()).dailyGoal).toBe(35);
+    for (const bad of [0, -5, "30", Number.NaN]) {
+      await chrome.storage.local.set({ settings: { ...DEFAULT_SETTINGS, dailyGoal: bad } });
+      expect((await getSettings()).dailyGoal).toBe(20);
+    }
+    await chrome.storage.local.set({ settings: { ...DEFAULT_SETTINGS, dailyGoal: 9999 } });
+    expect((await getSettings()).dailyGoal).toBe(500);
+  });
+
   it("defaults to a 10-character minimum and content-only translation", async () => {
     const s = await getSettings();
     expect(s.minParagraphLength).toBe(10);

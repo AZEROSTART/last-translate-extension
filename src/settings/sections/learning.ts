@@ -6,7 +6,7 @@ import "../../content/effects/gopher-hole";
 import "../../content/effects/magnet";
 import "../../content/effects/cat-hoard";
 import "../../content/effects/cat-sticker";
-import { el, makeButton } from "../components";
+import { el, makeButton, makeNumberControl, readNumberOr, clampInt } from "../components";
 import type { SectionHandle, SettingsContext } from "./types";
 
 const LEARNING_LANG_LABELS: Record<string, string> = {
@@ -98,6 +98,19 @@ export function createLearningSection(ctx: SettingsContext): SectionHandle {
   autoClaim.checked = settings.autoClaimOnExplain !== false;
   autoClaimRow.append(autoClaim, document.createTextNode("划词「解释」时自动收录短词/短语"));
   element.appendChild(autoClaimRow);
+
+  const goalField = el("div", "field");
+  const goalControl = makeNumberControl(
+    "每日复习目标",
+    "global-dailyGoal",
+    settings.dailyGoal,
+    1,
+    500,
+    1,
+    "每天想复习多少个；显示在复习页进度条，不强制打卡",
+  );
+  goalField.appendChild(goalControl.wrap);
+  element.appendChild(goalField);
 
   const effectField = el("fieldset", "field-group effect-settings");
   effectField.appendChild(el("legend", undefined, "收录特效"));
@@ -280,11 +293,18 @@ export function createLearningSection(ctx: SettingsContext): SectionHandle {
         return;
       }
       const mode: EffectSettings["mode"] = mascotMode.value === "fixed" ? "fixed" : "rotate";
+      const dailyGoal = clampInt(
+        readNumberOr(goalControl.input.value, ctx.getSettings().dailyGoal),
+        1,
+        500,
+      );
+      goalControl.input.value = String(dailyGoal);
       saved.textContent = "保存中…";
       saved.hidden = false;
       try {
         await ctx.savePatch({
           learningLangs: normalizeLearningLangs(chosen),
+          dailyGoal,
           mascot: {
             mode,
             ...(mode === "fixed" && mascotFixed.value ? { fixedId: mascotFixed.value } : {}),
@@ -337,6 +357,7 @@ export function createLearningSection(ctx: SettingsContext): SectionHandle {
       mascotAnimations.checked = next.mascot.animations !== false;
       reviewAnswerLang.value = next.reviewAnswerLang ?? "";
       autoClaim.checked = next.autoClaimOnExplain !== false;
+      goalControl.input.value = String(next.dailyGoal);
     },
   };
 }

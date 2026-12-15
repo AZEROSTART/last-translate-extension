@@ -174,6 +174,8 @@ export interface Settings {
   contentOnly: boolean;
   /** Languages whose pages get annotations; defaults to ["en"], max 4. */
   learningLangs: string[];
+  /** Daily review target shown as progress; defaults to 20. */
+  dailyGoal: number;
   /** Claim a short word/phrase automatically after an "explain" answer. */
   autoClaimOnExplain: boolean;
   /** User-owned translation style layer. */
