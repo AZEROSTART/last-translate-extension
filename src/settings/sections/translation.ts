@@ -1,5 +1,6 @@
 import type { DomainPreset, Settings } from "../../shared/types";
 import { DOMAIN_PRESETS } from "../../shared/preferences";
+import { resolveSiteRule } from "../../shared/storage";
 import {
   clampInt,
   el,
@@ -135,10 +136,28 @@ export function createTranslationSection(ctx: SettingsContext): SectionHandle {
   triggerField.appendChild(triggerRow);
   element.appendChild(triggerField);
 
-  const currentHost = ctx.currentHost?.trim() ?? "";
+  const currentHost = (ctx.currentHost?.trim() ?? "").toLowerCase();
   const siteRulesField = el("fieldset", "field-group site-rules-field");
   siteRulesField.appendChild(el("legend", undefined, "站点规则"));
   let currentSiteSelect: HTMLSelectElement | null = null;
+  const inheritedNote = el("span", "site-rule-inherited field-hint");
+  inheritedNote.hidden = true;
+
+  function renderInherited(next: Settings): void {
+    if (!currentHost) {
+      inheritedNote.hidden = true;
+      return;
+    }
+    const match = resolveSiteRule(next.siteRules, currentHost);
+    if (!match || match.exact) {
+      inheritedNote.hidden = true;
+      return;
+    }
+    inheritedNote.hidden = false;
+    inheritedNote.textContent = `继承自 ${match.host}：${
+      match.rule === "auto" ? "自动翻译" : "永不翻译"
+    }`;
+  }
 
   if (currentHost) {
     const currentRow = el("div", "site-rule-current");
@@ -174,6 +193,7 @@ export function createTranslationSection(ctx: SettingsContext): SectionHandle {
       select,
     );
     siteRulesField.appendChild(currentRow);
+    siteRulesField.appendChild(inheritedNote);
     currentSiteSelect = select;
   }
 
@@ -209,6 +229,7 @@ export function createTranslationSection(ctx: SettingsContext): SectionHandle {
     }
     siteRulesField.hidden =
       !currentHost && Object.keys(next.siteRules).length === 0;
+    renderInherited(next);
   }
 
   renderSiteRules(settings);

@@ -99,11 +99,44 @@ export function normalizeSiteRules(value: unknown): Settings["siteRules"] {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const rules: Settings["siteRules"] = {};
   for (const [host, rule] of Object.entries(value as Record<string, unknown>)) {
-    const trimmed = host.trim();
-    if (!trimmed || (rule !== "auto" && rule !== "never")) continue;
-    rules[trimmed] = rule;
+    const normalized = host.trim().toLowerCase().replace(/\.+$/, "");
+    if (!normalized || (rule !== "auto" && rule !== "never")) continue;
+    rules[normalized] = rule;
   }
   return rules;
+}
+
+export interface SiteRuleMatch {
+  /** The stored host that matched (exact host or a parent domain). */
+  host: string;
+  rule: "auto" | "never";
+  /** True when the rule is stored for this exact host, false when inherited. */
+  exact: boolean;
+}
+
+/**
+ * Resolve the rule for a host: exact hostname first, then each parent domain
+ * while at least two labels remain. A bare TLD rule never matches.
+ */
+export function resolveSiteRule(
+  rules: Settings["siteRules"],
+  host: string,
+): SiteRuleMatch | null {
+  const normalized = host.trim().toLowerCase().replace(/\.+$/, "");
+  if (!normalized) return null;
+  let candidate = normalized;
+  for (;;) {
+    const rule = rules[candidate];
+    if (rule === "auto" || rule === "never") {
+      return { host: candidate, rule, exact: candidate === normalized };
+    }
+    const dot = candidate.indexOf(".");
+    if (dot <= 0) break;
+    const next = candidate.slice(dot + 1);
+    if (!next.includes(".")) break;
+    candidate = next;
+  }
+  return null;
 }
 
 /**

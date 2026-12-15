@@ -773,6 +773,24 @@ describe("per-site rules", () => {
     expect(document.querySelectorAll(".site-rule-row")).toHaveLength(1);
   });
 
+  it("shows an inherited parent-domain rule and hides it once the exact host is set", async () => {
+    await seed({ siteRules: { "example.test": "auto" } });
+    await bootSettings("news.example.test");
+    const note = document.querySelector<HTMLElement>(".site-rule-inherited")!;
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toBe("继承自 example.test：自动翻译");
+    expect(document.querySelector<HTMLSelectElement>(".site-rule-select")?.value).toBe("default");
+
+    selectRule("never");
+    await vi.waitFor(async () => {
+      expect((await getSettings()).siteRules["news.example.test"]).toBe("never");
+    });
+    await vi.waitFor(() => expect(note.hidden).toBe(true));
+
+    selectRule("default");
+    await vi.waitFor(() => expect(note.hidden).toBe(false));
+  });
+
   it("hides the field entirely when there is no host and no saved rule", async () => {
     await seed();
     await bootSettings(undefined);

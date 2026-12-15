@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { DEFAULT_SETTINGS, getSettings, saveSettings, upsertProvider, removeProvider, getActiveProvider, resetPreferencesToDefaults } from "../../src/shared/storage";
+import { DEFAULT_SETTINGS, getSettings, saveSettings, upsertProvider, removeProvider, getActiveProvider, resetPreferencesToDefaults, resolveSiteRule } from "../../src/shared/storage";
 
 beforeEach(() => chrome.storage.local.clear());
 
@@ -12,6 +12,39 @@ describe("settings storage", () => {
     expect(s.providers).toEqual([]);
     expect(s.triggerMode).toBe("shortcut");
     expect(s.glossaryEnabled).toBe(true);
+  });
+
+  it("resolves exact site rules before parent domains and ignores TLD-only rules", () => {
+    const rules = {
+      "example.test": "auto" as const,
+      "news.example.test": "never" as const,
+      "com": "never" as const,
+    };
+    expect(resolveSiteRule(rules, "news.example.test")).toEqual({
+      host: "news.example.test",
+      rule: "never",
+      exact: true,
+    });
+    expect(resolveSiteRule(rules, "m.news.example.test")).toEqual({
+      host: "news.example.test",
+      rule: "never",
+      exact: false,
+    });
+    expect(resolveSiteRule(rules, "blog.example.test")).toEqual({
+      host: "example.test",
+      rule: "auto",
+      exact: false,
+    });
+    expect(resolveSiteRule(rules, "a.b.com")).toBeNull();
+    expect(resolveSiteRule(rules, "")).toBeNull();
+    expect(resolveSiteRule({ "WWW.Example.Test.": "auto" as const }, "www.example.test")).toBeNull();
+  });
+
+  it("normalizes site rule hosts to lowercase without trailing dots", async () => {
+    await chrome.storage.local.set({
+      settings: { ...DEFAULT_SETTINGS, siteRules: { "A.Example.Test.": "never" } },
+    });
+    expect((await getSettings()).siteRules).toEqual({ "a.example.test": "never" });
   });
 
   it("resets preferences to defaults while preserving providers", () => {

@@ -312,6 +312,73 @@ describe("content script guard", () => {
       expect(translatePage).toHaveBeenCalledTimes(1);
     });
 
+    it("inherits a parent-domain rule and lets the exact host override it", async () => {
+      vi.stubGlobal("location", { hostname: "news.example.test" });
+      try {
+        const translatePage = vi.fn(async () => {});
+        loadMain.mockImplementationOnce(async () => {
+          (globalThis as { __ilmtMain?: unknown }).__ilmtMain = { translatePage };
+          return { runContentMain };
+        });
+        await importWith({
+          triggerMode: "shortcut",
+          siteRules: { "example.test": "auto" },
+        });
+        expect(loadMain).toHaveBeenCalledTimes(1);
+        expect(translatePage).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
+      vi.resetModules();
+      vi.clearAllMocks();
+      await chrome.storage.local.clear();
+      delete (globalThis as { __ilmtGuard?: unknown }).__ilmtGuard;
+      vi.stubGlobal("location", { hostname: "news.example.test" });
+      try {
+        await importWith({
+          triggerMode: "shortcut",
+          siteRules: { "example.test": "auto", "news.example.test": "never" },
+        });
+        expect(loadMain).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("lets a never parent rule block auto mode, but never matches a bare TLD", async () => {
+      vi.stubGlobal("location", { hostname: "a.news.example.test" });
+      try {
+        await importWith({
+          triggerMode: "auto-current-site",
+          siteRules: { "example.test": "never" },
+        });
+        expect(loadMain).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
+      vi.resetModules();
+      vi.clearAllMocks();
+      await chrome.storage.local.clear();
+      delete (globalThis as { __ilmtGuard?: unknown }).__ilmtGuard;
+      vi.stubGlobal("location", { hostname: "a.example.com" });
+      try {
+        const translatePage = vi.fn(async () => {});
+        loadMain.mockImplementationOnce(async () => {
+          (globalThis as { __ilmtMain?: unknown }).__ilmtMain = { translatePage };
+          return { runContentMain };
+        });
+        await importWith({
+          triggerMode: "auto-current-site",
+          siteRules: { "com": "never" },
+        });
+        expect(loadMain).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("never matches an empty rule key when the hostname is empty", async () => {
       vi.stubGlobal("location", { hostname: "" });
       try {

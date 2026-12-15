@@ -173,11 +173,27 @@ function startAuto(): void {
     void Promise.resolve(stored)
       .then((items) => {
         const settings = (items as { settings?: Record<string, unknown> })?.settings;
-        const host = location.hostname;
+        const host = location.hostname.toLowerCase();
         const rules = settings?.siteRules as Record<string, string> | undefined;
         // A blanket rule beats the global mode in both directions; an empty
         // hostname is not a site and can never match an empty stored key.
-        const rule = host ? rules?.[host] : undefined;
+        // Exact host first, then parent domains (a.b.example.com -> example.com);
+        // keep this in sync with resolveSiteRule in shared/storage.ts.
+        let rule: string | undefined;
+        if (host && rules) {
+          let candidate = host;
+          for (;;) {
+            if (rules[candidate] === "auto" || rules[candidate] === "never") {
+              rule = rules[candidate];
+              break;
+            }
+            const dot = candidate.indexOf(".");
+            if (dot <= 0) break;
+            const next = candidate.slice(dot + 1);
+            if (!next.includes(".")) break;
+            candidate = next;
+          }
+        }
         if (rule === "never") return;
         const auto =
           rule === "auto" ||
