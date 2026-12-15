@@ -1,9 +1,61 @@
+import { resetPreferencesToDefaults } from "../../shared/storage";
 import { TranslationCache } from "../../background/cache";
 import { el, makeButton } from "../components";
 import type { SectionHandle, SettingsContext } from "./types";
 
-export function createMaintenanceSection(_ctx: SettingsContext): SectionHandle {
+export function createMaintenanceSection(ctx: SettingsContext): SectionHandle {
   const element = el("div", "settings-section-content maintenance-section");
+
+  const resetCopy = el(
+    "p",
+    "settings-copy",
+    "恢复默认设置会重置翻译、学习与界面偏好，以及站点规则；模型配置、API Key 和词库都会保留。",
+  );
+  const resetActions = el("div", "global-actions");
+  const resetButton = makeButton("恢复默认设置", "global-reset-settings");
+  const resetMessage = el("span", "global-reset-message");
+  resetMessage.hidden = true;
+  resetActions.append(resetButton, resetMessage);
+  element.append(resetCopy, resetActions);
+
+  let resetArmed = false;
+  let defaultArmTimer: ReturnType<typeof setTimeout> | null = null;
+  function resetDefaultArm(): void {
+    resetArmed = false;
+    resetButton.textContent = "恢复默认设置";
+    resetButton.classList.remove("danger");
+    if (defaultArmTimer !== null) {
+      clearTimeout(defaultArmTimer);
+      defaultArmTimer = null;
+    }
+  }
+  resetButton.addEventListener("click", () => {
+    if (!resetArmed) {
+      resetArmed = true;
+      resetButton.textContent = "确认恢复默认";
+      resetButton.classList.add("danger");
+      defaultArmTimer = setTimeout(resetDefaultArm, 4000);
+      return;
+    }
+    resetDefaultArm();
+    void (async () => {
+      resetButton.disabled = true;
+      resetMessage.hidden = false;
+      resetMessage.textContent = "恢复中…";
+      resetMessage.className = "global-reset-message";
+      try {
+        await ctx.savePatch(resetPreferencesToDefaults(ctx.getSettings()));
+        resetMessage.textContent = "已恢复默认设置";
+        resetMessage.className = "global-reset-message success";
+      } catch {
+        resetMessage.textContent = "恢复失败";
+        resetMessage.className = "global-reset-message error";
+      } finally {
+        resetButton.disabled = false;
+      }
+    })();
+  });
+
   const copy = el(
     "p",
     "settings-copy",
@@ -60,7 +112,7 @@ export function createMaintenanceSection(_ctx: SettingsContext): SectionHandle {
   return {
     id: "maintenance",
     element,
-    summary: () => "清理本地翻译缓存",
+    summary: () => "清理缓存 · 恢复默认",
     update: () => {},
   };
 }

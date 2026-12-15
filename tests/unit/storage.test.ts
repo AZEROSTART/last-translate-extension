@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { getSettings, saveSettings, upsertProvider, removeProvider, getActiveProvider, DEFAULT_SETTINGS } from "../../src/shared/storage";
+import { DEFAULT_SETTINGS, getSettings, saveSettings, upsertProvider, removeProvider, getActiveProvider, resetPreferencesToDefaults } from "../../src/shared/storage";
 
 beforeEach(() => chrome.storage.local.clear());
 
@@ -12,6 +12,35 @@ describe("settings storage", () => {
     expect(s.providers).toEqual([]);
     expect(s.triggerMode).toBe("shortcut");
     expect(s.glossaryEnabled).toBe(true);
+  });
+
+  it("resets preferences to defaults while preserving providers", () => {
+    const current = {
+      ...DEFAULT_SETTINGS,
+      providers: [{ id: "p", name: "P", kind: "custom" as const, baseURL: "https://x", apiKey: "k", model: "m", createdAt: 1 }],
+      activeProviderId: "p",
+      targetLang: "ja",
+      theme: "dark" as const,
+      dailyGoal: 5,
+      siteRules: { "a.test": "never" as const },
+      autoClaimOnExplain: false,
+      learningLangs: ["ja"],
+      preference: { domain: "tech" as const, instructions: "x" },
+      mascot: { mode: "fixed" as const, fixedId: "magnet", enabledIds: ["magnet"], animations: false },
+    };
+    const next = resetPreferencesToDefaults(current);
+    expect(next.providers).toEqual(current.providers);
+    expect(next.providers[0]).not.toBe(current.providers[0]);
+    expect(next.activeProviderId).toBe("p");
+    expect(next.targetLang).toBe("zh-CN");
+    expect(next.theme).toBe("system");
+    expect(next.dailyGoal).toBe(20);
+    expect(next.siteRules).toEqual({});
+    expect(next.autoClaimOnExplain).toBe(true);
+    expect(next.learningLangs).toEqual(["en"]);
+    expect(next.preference).toEqual({ domain: "general", instructions: "" });
+    expect(next.mascot).toEqual({ mode: "rotate", enabledIds: [], animations: true });
+    expect(current.targetLang).toBe("ja");
   });
 
   it("defaults the daily goal to 20 and clamps malformed values", async () => {

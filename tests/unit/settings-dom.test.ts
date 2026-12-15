@@ -514,6 +514,39 @@ describe("global settings", () => {
     expect(s.temperature).toBe(0.7);
   });
 
+  it("resets preferences to defaults after confirmation while keeping providers", async () => {
+    await seed({
+      providers: [p1],
+      activeProviderId: p1.id,
+      targetLang: "ja",
+      theme: "dark",
+      dailyGoal: 5,
+      siteRules: { "a.test": "never" },
+      autoClaimOnExplain: false,
+      learningLangs: ["ja"],
+    });
+    await boot();
+
+    click(".global-reset-settings");
+    expect((await getSettings()).targetLang).toBe("ja");
+    click(".global-reset-settings");
+
+    await vi.waitFor(() => {
+      expect(document.querySelector(".global-reset-message")?.textContent).toBe("已恢复默认设置");
+    });
+    const s = await getSettings();
+    expect(s.targetLang).toBe("zh-CN");
+    expect(s.theme).toBe("system");
+    expect(s.dailyGoal).toBe(20);
+    expect(s.siteRules).toEqual({});
+    expect(s.autoClaimOnExplain).toBe(true);
+    expect(s.learningLangs).toEqual(["en"]);
+    expect(s.providers).toEqual([p1]);
+    expect(s.activeProviderId).toBe(p1.id);
+    expect(document.querySelector<HTMLSelectElement>(".global-targetLang")?.value).toBe("zh-CN");
+    expect(document.querySelector<HTMLInputElement>(".global-dailyGoal")?.value).toBe("20");
+  });
+
   it("clears the translation cache after confirmation", async () => {
     const cache = new TranslationCache("ilmt");
     const key = await buildCacheKey({

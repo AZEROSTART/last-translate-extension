@@ -537,19 +537,23 @@
   display: none;
 }
 
-.global-cache-message {
+.global-cache-message,
+.global-reset-message {
   font-size: 12px;
 }
 
-.global-cache-message.success {
+.global-cache-message.success,
+.global-reset-message.success {
   color: var(--ilmt-success);
 }
 
-.global-cache-message.error {
+.global-cache-message.error,
+.global-reset-message.error {
   color: var(--ilmt-danger);
 }
 
-.global-cache-message[hidden] {
+.global-cache-message[hidden],
+.global-reset-message[hidden] {
   display: none;
 }
 

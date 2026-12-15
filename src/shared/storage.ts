@@ -212,6 +212,26 @@ export async function getSettings(): Promise<Settings> {
   return merged;
 }
 
+/**
+ * Reset preferences to defaults while keeping the user's model connections.
+ * Providers and the active selection survive; the learning store is a separate
+ * storage key and is never touched here.
+ */
+export function resetPreferencesToDefaults(current: Settings): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    providers: current.providers.map((provider) => ({ ...provider })),
+    activeProviderId: current.activeProviderId,
+    preference: { ...DEFAULT_SETTINGS.preference },
+    mascot: {
+      ...DEFAULT_SETTINGS.mascot,
+      enabledIds: [...DEFAULT_SETTINGS.mascot.enabledIds],
+    },
+    siteRules: { ...DEFAULT_SETTINGS.siteRules },
+    learningLangs: [...DEFAULT_SETTINGS.learningLangs],
+  };
+}
+
 export async function saveSettings(s: Settings): Promise<void> {
   await chrome.storage.local.set({ [SETTINGS_KEY]: s });
 }
