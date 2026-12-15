@@ -413,6 +413,8 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
   };
 
   let destroyed = false;
+  /** "all" or one term language; only shown when the store mixes languages. */
+  let queueLang = ALL;
   let pendingGrade: LearningGrade | null = null;
   let chain: Promise<void> = Promise.resolve();
   let pendingReload = false;
@@ -925,7 +927,10 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       return;
     }
 
-    const remaining = words.filter((word) => isDue(word, now)).length;
+    const remaining = words.filter(
+      (word) =>
+        (queueLang === ALL || word.termLang === queueLang) && isDue(word, now),
+    ).length;
     const graduated = renderGraduated();
 
     // B: the user stopped early and work is genuinely left.
@@ -975,6 +980,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     } else {
       const tomorrow = words.filter(
         (word) =>
+          (queueLang === ALL || word.termLang === queueLang) &&
           word.status === "learning" &&
           word.dueAt !== null &&
           word.dueAt > now &&
@@ -1109,7 +1115,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
         const response = await deps.importLearning({ type: "import-learning", raw });
         if (response.ok === true) {
           state.all = response.state;
-          state.queue = buildReviewQueue(response.state, { termLang: ALL, now: deps.now() });
+          state.queue = buildReviewQueue(response.state, { termLang: queueLang, now: deps.now() });
           state.total = state.answered + state.queue.length;
         }
         return response;
@@ -1216,6 +1222,50 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     return box;
   }
 
+  /** Focus the review queue on one learning language when the store mixes them. */
+  function renderLanguageFilter(): HTMLElement | null {
+    const words = state.all?.words ?? [];
+    const langs = [...new Set(words.map((word) => word.termLang))].sort((a, b) =>
+      a.localeCompare(b),
+    );
+    if (langs.length < 2) return null;
+    if (queueLang !== ALL && !langs.includes(queueLang)) queueLang = ALL;
+
+    const wrap = node("label", "ilmt-review-lang-filter");
+    wrap.appendChild(node("span", "ilmt-review-lang-filter-label", "复习语言"));
+    const select = node("select", "ilmt-review-lang");
+    select.setAttribute("aria-label", "复习语言");
+    const allOption = node("option", "", "全部语言");
+    allOption.value = ALL;
+    select.appendChild(allOption);
+    for (const lang of langs) {
+      const option = node("option", "", langLabel(lang));
+      option.value = lang;
+      select.appendChild(option);
+    }
+    select.value = queueLang;
+    const locked = state.busy || state.phase !== "prompt";
+    select.disabled = locked;
+    select.addEventListener("change", () => {
+      if (state.busy || state.phase !== "prompt" || destroyed) return;
+      queueLang = select.value;
+      state.answered = 0;
+      state.missed = 0;
+      state.missedWords = [];
+      state.graduated = [];
+      state.receipt = null;
+      state.ended = false;
+      state.phase = "prompt";
+      state.error = null;
+      pendingGrade = null;
+      draft = "";
+      activeContextIndex = 0;
+      void refresh();
+    });
+    wrap.appendChild(select);
+    return wrap;
+  }
+
   function render(): void {
     if (destroyed) return;
     if (state.viewMode === "library") {
@@ -1238,6 +1288,8 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     }
     const goal = renderGoal();
     if (goal) container.appendChild(goal);
+    const langFilter = renderLanguageFilter();
+    if (langFilter) container.appendChild(langFilter);
     // The lesson already carries its meaning; the receipt waits for the turn.
     if (state.receipt && state.phase !== "lesson") container.appendChild(renderReceipt());
     if (!current()) {
@@ -1307,7 +1359,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     state.all = next;
     // Words answered earlier in this round are no longer due, so the fresh
     // queue is exactly the remaining work; keep the round's score separate.
-    state.queue = buildReviewQueue(next, { termLang: ALL, now: deps.now() });
+    state.queue = buildReviewQueue(next, { termLang: queueLang, now: deps.now() });
     state.total = state.answered + state.queue.length;
     if (current()?.id !== previousId) {
       draft = "";

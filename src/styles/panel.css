@@ -1355,6 +1355,25 @@ button:focus-visible {
   color: var(--ilmt-muted);
 }
 
+.ilmt-review-lang-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ilmt-muted);
+}
+
+.ilmt-review-lang {
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 6px;
+  background: var(--ilmt-input);
+  color: var(--ilmt-text);
+  font: inherit;
+  font-size: 11px;
+}
+
 .ilmt-review-scene-refresh {
   appearance: none;
   align-self: flex-start;

@@ -489,6 +489,44 @@ describe("revealed", () => {
   });
 });
 
+describe("language filter", () => {
+  it("filters the review queue by language and hides the picker for one language", async () => {
+    const ja = word(2, {
+      id: "ja:単語",
+      termLang: "ja",
+      surface: "単語",
+      glosses: [{ lang: "zh", meaning: "单词", source: "translation", at: NOW }],
+    });
+    const { root, view } = mount([word(1), ja]);
+    await view.refresh();
+
+    const select = root.querySelector<HTMLSelectElement>(".ilmt-review-lang")!;
+    expect([...select.options].map((option) => option.value)).toEqual(["all", "en", "ja"]);
+    expect(select.value).toBe("all");
+    expect(root.querySelector(".ilmt-review-progress")?.textContent).toBe("1 / 2");
+
+    select.value = "ja";
+    select.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-word")?.textContent).toBe("単語");
+    });
+    expect(root.querySelector(".ilmt-review-progress")?.textContent).toBe("1 / 1");
+
+    const again = root.querySelector<HTMLSelectElement>(".ilmt-review-lang")!;
+    again.value = "all";
+    again.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-progress")?.textContent).toBe("1 / 2");
+    });
+    view.destroy();
+
+    const single = mount([word(1)]);
+    await single.view.refresh();
+    expect(single.root.querySelector(".ilmt-review-lang")).toBeNull();
+    single.view.destroy();
+  });
+});
+
 describe("lesson", () => {
   const sceneWord = () =>
     word(1, {
