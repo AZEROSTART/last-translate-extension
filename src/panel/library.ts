@@ -48,7 +48,13 @@ export function filterLibraryWords(
       (word) =>
         !needle ||
         word.surface.toLocaleLowerCase().includes(needle) ||
-        word.glosses.some((gloss) => gloss.meaning.toLocaleLowerCase().includes(needle)),
+        word.glosses.some((gloss) => gloss.meaning.toLocaleLowerCase().includes(needle)) ||
+        word.contexts.some(
+          (context) =>
+            context.sentence.toLocaleLowerCase().includes(needle) ||
+            (context.pageTitle ?? "").toLocaleLowerCase().includes(needle) ||
+            context.pageUrl.toLocaleLowerCase().includes(needle),
+        ),
     );
   const byId = (a: LearningWord, b: LearningWord): number => a.id.localeCompare(b.id);
   switch (sort) {
@@ -207,7 +213,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   }
 
   search.type = "search";
-  search.placeholder = "搜索单词或释义";
+  search.placeholder = "搜索单词、释义或例句";
   search.setAttribute("aria-label", "搜索词库");
   search.autocomplete = "off";
   search.addEventListener("input", () => {

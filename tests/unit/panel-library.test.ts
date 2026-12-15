@@ -273,6 +273,42 @@ describe("multi-language meanings", () => {
   });
 });
 
+describe("search across contexts", () => {
+  it("matches source sentences, page titles and URLs as well as surface and meaning", () => {
+    const words = [
+      word(1, {
+        surface: "outlive",
+        contexts: [
+          {
+            sentence: "Small tools outlive their makers.",
+            pageUrl: "https://journal.example.test/posts/long-read",
+            pageTitle: "The Long Read",
+            at: NOW,
+          },
+        ],
+      }),
+      word(2, {
+        surface: "gamma",
+        contexts: [
+          {
+            sentence: "Completely unrelated sentence.",
+            pageUrl: "https://news.example.test/x",
+            pageTitle: "Daily Briefing",
+            at: NOW,
+          },
+        ],
+      }),
+    ];
+    const ids = (query: string) =>
+      filterLibraryWords(words, { filter: "all", query }).map((item) => item.id);
+    expect(ids("tools")).toEqual(["en:word1"]);
+    expect(ids("long read")).toEqual(["en:word1"]);
+    expect(ids("daily briefing")).toEqual(["en:word2"]);
+    expect(ids("journal.example")).toEqual(["en:word1"]);
+    expect(ids("OUTLIVE")).toEqual(["en:word1"]);
+  });
+});
+
 describe("language filter", () => {
   it("filters by term language and keeps unknown codes selectable from the toolbar", async () => {
     const words = [
