@@ -18,8 +18,17 @@ export function escapeCsvCell(raw: string): string {
   return value;
 }
 
+/** The language of the gloss `primaryMeaning` chooses, for CSV round-trips. */
+function primaryGlossLang(word: LearningWord, preferredLang?: string): string {
+  const wanted = preferredLang?.trim() ?? "";
+  if (wanted && word.glosses.some((gloss) => gloss.lang === wanted)) return wanted;
+  if (word.glossLang) return word.glossLang;
+  return word.glosses[0]?.lang ?? "zh-CN";
+}
+
 export function exportLearningCsv(words: readonly LearningWord[], preferredLang?: string): string {
-  const header = "word,pos,meaning,language,status,sentence,source_url";
+  const header =
+    "word,pos,meaning,language,status,sentence,source_url,gloss_lang,box,due_at,reviews_count,correct_count";
   const rows = words.map((word) => {
     const context = word.contexts.at(-1);
     return [
@@ -30,6 +39,11 @@ export function exportLearningCsv(words: readonly LearningWord[], preferredLang?
       word.status,
       context?.sentence ?? "",
       context?.pageUrl ?? "",
+      primaryGlossLang(word, preferredLang),
+      String(word.box),
+      word.dueAt === null || word.dueAt === undefined ? "" : String(word.dueAt),
+      String(word.reviewsCount),
+      String(word.correctCount),
     ]
       .map((cell) => escapeCsvCell(cell))
       .join(",");

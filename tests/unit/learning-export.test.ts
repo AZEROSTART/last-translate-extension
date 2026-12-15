@@ -71,7 +71,7 @@ describe("exportLearningCsv", () => {
     const csv = exportLearningCsv([word()]);
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv.split("\r\n")[0]).toBe(
-      "\uFEFFword,pos,meaning,language,status,sentence,source_url",
+      "\uFEFFword,pos,meaning,language,status,sentence,source_url,gloss_lang,box,due_at,reviews_count,correct_count",
     );
   });
 
@@ -110,7 +110,7 @@ describe("exportLearningCsv", () => {
 
   it("writes an empty export as just the header", () => {
     expect(exportLearningCsv([])).toBe(
-      "\uFEFFword,pos,meaning,language,status,sentence,source_url",
+      "\uFEFFword,pos,meaning,language,status,sentence,source_url,gloss_lang,box,due_at,reviews_count,correct_count",
     );
   });
 });

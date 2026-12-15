@@ -105,6 +105,18 @@ function parseCsvImport(text: string): ParseLearningImportResult {
   const statusAt = col("status");
   const sentenceAt = col("sentence");
   const urlAt = col("source_url");
+  const glossLangAt = col("gloss_lang");
+  const boxAt = col("box");
+  const dueAtCol = col("due_at");
+  const reviewsAt = col("reviews_count");
+  const correctAt = col("correct_count");
+  const intAt = (row: string[], index: number, fallback: number, min = 0, max = 1e9): number => {
+    if (index < 0) return fallback;
+    const raw = cleanCsvCell(row[index] ?? "");
+    if (!/^\d+$/.test(raw)) return fallback;
+    const value = Number(raw);
+    return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.trunc(value))) : fallback;
+  };
 
   const now = Date.now();
   const byId = new Map<string, LearningWord>();
@@ -115,30 +127,43 @@ function parseCsvImport(text: string): ParseLearningImportResult {
     const meaning = cleanCsvCell(row[meaningAt] ?? "");
     if (!surface || !meaning) continue;
     const termLang = (langAt >= 0 ? cleanCsvCell(row[langAt] ?? "") : "") || "en";
+    const glossLang =
+      (glossLangAt >= 0 ? cleanCsvCell(row[glossLangAt] ?? "") : "") || "zh-CN";
     const status = statusAt >= 0 && cleanCsvCell(row[statusAt] ?? "") === "mastered"
       ? "mastered"
       : "learning";
     const pos = posAt >= 0 ? cleanCsvCell(row[posAt] ?? "") : "";
     const sentence = sentenceAt >= 0 ? cleanCsvCell(row[sentenceAt] ?? "") : "";
     const pageUrl = urlAt >= 0 ? cleanCsvCell(row[urlAt] ?? "") : "";
+    const box = status === "mastered" ? 5 : intAt(row, boxAt, 0, 0, 5);
+    let dueAt: number | null;
+    if (status === "mastered") {
+      dueAt = null;
+    } else {
+      const rawDue = dueAtCol >= 0 ? cleanCsvCell(row[dueAtCol] ?? "") : "";
+      const parsedDue = /^\d+$/.test(rawDue) ? Number(rawDue) : Number.NaN;
+      dueAt = Number.isFinite(parsedDue) ? parsedDue : now;
+    }
+    const reviewsCount = intAt(row, reviewsAt, 0);
+    const correctCount = intAt(row, correctAt, 0, 0, reviewsCount);
     const id = wordId(termLang, surface);
     const word: LearningWord = {
       id,
       termLang,
       surface,
       ...(pos ? { pos } : {}),
-      glosses: [{ lang: "zh-CN", meaning, source: "translation", at: now }],
-      glossLang: "zh-CN",
+      glosses: [{ lang: glossLang, meaning, source: "translation", at: now }],
+      glossLang,
       contexts: sentence && pageUrl ? [{ sentence, pageUrl, at: now }] : [],
       status,
-      box: status === "mastered" ? 5 : 0,
-      dueAt: status === "mastered" ? null : now,
+      box,
+      dueAt,
       createdAt: now,
       updatedAt: now,
       lastSeenAt: now,
       reviews: [],
-      reviewsCount: 0,
-      correctCount: 0,
+      reviewsCount,
+      correctCount,
       checksSinceSpot: 0,
     };
     byId.set(id, word);

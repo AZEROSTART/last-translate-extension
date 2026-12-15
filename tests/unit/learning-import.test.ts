@@ -121,7 +121,7 @@ describe("CSV import", () => {
       id: "en:say, \"yes\"",
       surface: "say, \"yes\"",
       pos: "phr.",
-      glossLang: "zh-CN",
+      glossLang: "zh",
       glosses: [{ meaning: "回答是" }],
       status: "learning",
     });
@@ -130,6 +130,35 @@ describe("CSV import", () => {
       pageUrl: "https://a.test/?x=1,y=2",
     });
     expect(words[1]).toMatchObject({ surface: "kept", status: "mastered", box: 5, dueAt: null });
+  });
+
+  it("keeps the chosen gloss language, box, due time and review counts", () => {
+    const original = [
+      word({
+        surface: "outlive",
+        glossLang: "zh",
+        glosses: [
+          { lang: "zh", meaning: "比…久", source: "translation", at: NOW },
+          { lang: "es", meaning: "sobrevivir", source: "translation", at: NOW },
+        ],
+        box: 3,
+        dueAt: NOW + 86_400_000,
+        reviewsCount: 7,
+        correctCount: 5,
+      }),
+    ];
+    const parsed = parseLearningImport(exportLearningCsv(original, "es"));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.state.words[0]).toMatchObject({
+      surface: "outlive",
+      glossLang: "es",
+      glosses: [{ lang: "es", meaning: "sobrevivir" }],
+      box: 3,
+      dueAt: NOW + 86_400_000,
+      reviewsCount: 7,
+      correctCount: 5,
+    });
   });
 
   it("undoes the CSV formula guard and skips incomplete or duplicate rows", () => {
