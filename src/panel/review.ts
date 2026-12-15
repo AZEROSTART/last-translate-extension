@@ -1016,8 +1016,13 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     return {
       now: () => deps.now(),
       preferredLang: () => deps.defaultGlossLang(),
-      updateWord: async (id: string, meaning: string) => {
-        const response = await deps.updateWord({ type: "update-word", id, meaning });
+      updateWord: async (id: string, meaning: string, glossLang?: string) => {
+        const response = await deps.updateWord({
+          type: "update-word",
+          id,
+          meaning,
+          ...(glossLang ? { glossLang } : {}),
+        });
         return response.ok === true ? reconcileWord(response.word) : null;
       },
       resetWord: async (id: string) => {

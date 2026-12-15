@@ -206,6 +206,60 @@ describe("filters and search", () => {
   });
 });
 
+describe("multi-language meanings", () => {
+  it("shows other glosses, edits the preferred one, and adds a new language", async () => {
+    const { root, view, updateWord, store } = mountLibrary(
+      [
+        word(1, {
+          surface: "outlive",
+          glosses: [
+            { lang: "zh", meaning: "比…久", source: "translation", at: NOW },
+            { lang: "es", meaning: "sobrevivir", source: "translation", at: NOW },
+          ],
+          glossLang: "zh",
+        }),
+      ],
+      { defaultGlossLang: () => "es" },
+    );
+    await view.refresh();
+    await openLibrary(root);
+    expect(root.querySelector(".ilmt-library-meaning")?.textContent).toBe("sobrevivir");
+    expect(root.querySelector(".ilmt-library-other-glosses")?.textContent).toBe("中文：比…久");
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-edit")!.click();
+    const select = root.querySelector<HTMLSelectElement>(".ilmt-library-edit-lang")!;
+    const input = root.querySelector<HTMLInputElement>(".ilmt-library-edit-input")!;
+    expect(select.value).toBe("es");
+    expect(input.value).toBe("sobrevivir");
+
+    select.value = "ja";
+    select.dispatchEvent(new Event("change"));
+    expect(input.value).toBe("");
+    expect(root.querySelector<HTMLButtonElement>(".ilmt-library-save")!.disabled).toBe(true);
+    input.value = "長生きする";
+    input.dispatchEvent(new Event("input"));
+    root.querySelector<HTMLFormElement>(".ilmt-library-edit-form")!.dispatchEvent(
+      new Event("submit", { cancelable: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(updateWord).toHaveBeenCalledWith({
+        type: "update-word",
+        id: "en:word1",
+        meaning: "長生きする",
+        glossLang: "ja",
+      });
+    });
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-other-glosses")?.textContent).toBe(
+        "日语：長生きする · 中文：比…久",
+      );
+    });
+    expect(store().words[0].glosses.map((gloss) => gloss.lang)).toEqual(["ja", "zh", "es"]);
+    view.destroy();
+  });
+});
+
 describe("sorting", () => {
   it("orders by newest, alphabet, earliest due, and review count", () => {
     const words = [
@@ -271,6 +325,7 @@ describe("inline editing", () => {
       type: "update-word",
       id: "en:word1",
       meaning: "新的释义",
+      glossLang: "zh",
     });
     expect(store().words[0].glosses[0].meaning).toBe("新的释义");
 

@@ -1268,10 +1268,30 @@ button:focus-visible {
   color: var(--ilmt-muted);
 }
 
+.ilmt-library-other-glosses {
+  margin: 0;
+  color: var(--ilmt-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .ilmt-library-edit-form {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.ilmt-library-edit-lang {
+  min-height: 34px;
+  box-sizing: border-box;
+  border: 1px solid var(--ilmt-border);
+  border-radius: 8px;
+  padding: 6px 6px;
+  background: var(--ilmt-input);
+  color: var(--ilmt-text);
+  font: inherit;
+  font-size: 12px;
 }
 
 .ilmt-library-edit-input {

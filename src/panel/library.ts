@@ -71,7 +71,7 @@ export function filterLibraryWords(
 export interface LibraryViewOptions {
   now(): number;
   preferredLang(): string;
-  updateWord(id: string, meaning: string): Promise<LearningState | null>;
+  updateWord(id: string, meaning: string, glossLang?: string): Promise<LearningState | null>;
   resetWord(id: string): Promise<LearningState | null>;
   deleteWord(id: string): Promise<LearningState | null>;
   download(format: "csv" | "json"): void;
@@ -90,6 +90,31 @@ const FILTERS: Array<[LibraryFilter, string]> = [
   ["learning", "学习中"],
   ["mastered", "已毕业"],
 ];
+
+const EXTRA_GLOSS_LANGS = ["zh-CN", "en", "ja", "es", "fr"];
+const LANG_NAMES: Record<string, string> = {
+  zh: "中文",
+  "zh-CN": "中文",
+  "zh-TW": "繁体中文",
+  en: "英语",
+  ja: "日语",
+  es: "西语",
+  fr: "法语",
+  de: "德语",
+  ko: "韩语",
+};
+
+function langName(lang: string): string {
+  return LANG_NAMES[lang] ?? LANG_NAMES[lang.split(/[-_]/)[0]] ?? lang;
+}
+
+/** The gloss shown in the row: preferred language, own language, then first. */
+function primaryGlossLang(word: LearningWord, preferred: string): string {
+  const wanted = preferred.trim();
+  if (wanted && word.glosses.some((gloss) => gloss.lang === wanted)) return wanted;
+  if (word.glosses.some((gloss) => gloss.lang === word.glossLang)) return word.glossLang;
+  return word.glosses[0]?.lang ?? word.glossLang;
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -312,12 +337,12 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     renderList();
   }
 
-  async function saveEdit(word: LearningWord, input: HTMLInputElement): Promise<void> {
+  async function saveEdit(word: LearningWord, input: HTMLInputElement, lang: string): Promise<void> {
     const meaning = input.value.trim();
     if (!meaning || mutatingId) return;
     mutatingId = word.id;
     clearError();
-    const next = await options.updateWord(word.id, meaning);
+    const next = await options.updateWord(word.id, meaning, lang || undefined);
     mutatingId = null;
     if (!next) {
       setError(word.id, "没保存上 · 再试一次");
@@ -361,12 +386,31 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     renderList();
   }
 
+  function glossLangs(word: LearningWord): string[] {
+    const existing = word.glosses.map((gloss) => gloss.lang);
+    const extra = EXTRA_GLOSS_LANGS.filter((lang) => !existing.includes(lang));
+    return [...existing, ...extra];
+  }
+
   function renderEditForm(word: LearningWord): HTMLElement {
     const form = node("form", "ilmt-library-edit-form");
+    const initialLang = primaryGlossLang(word, options.preferredLang());
+    const langSelect = node("select", "ilmt-library-edit-lang");
+    langSelect.setAttribute("aria-label", "编辑释义语言");
+    for (const lang of glossLangs(word)) {
+      const option = node("option", "", langName(lang));
+      option.value = lang;
+      option.selected = lang === initialLang;
+      langSelect.appendChild(option);
+    }
+    langSelect.value = initialLang;
+    const meaningFor = (lang: string): string =>
+      word.glosses.find((gloss) => gloss.lang === lang)?.meaning ?? "";
+
     const input = node("input", "ilmt-library-edit-input");
     input.type = "text";
     input.setAttribute("aria-label", "修改释义");
-    input.value = primaryMeaning(word, options.preferredLang());
+    input.value = meaningFor(initialLang);
     const save = node("button", "ilmt-library-save", "保存");
     save.type = "submit";
     save.disabled = !input.value.trim();
@@ -378,15 +422,20 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       event.preventDefault();
       cancelEdit();
     });
+    langSelect.addEventListener("change", () => {
+      input.value = meaningFor(langSelect.value);
+      save.disabled = !input.value.trim();
+      input.focus();
+    });
     const cancel = node("button", "ilmt-library-cancel", "取消");
     cancel.type = "button";
     cancel.addEventListener("click", cancelEdit);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (save.disabled) return;
-      void saveEdit(word, input);
+      void saveEdit(word, input, langSelect.value);
     });
-    form.append(input, save, cancel);
+    form.append(langSelect, input, save, cancel);
     return form;
   }
 
@@ -473,10 +522,22 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     if (editingId === word.id) {
       item.appendChild(renderEditForm(word));
     } else {
-      const meaning = primaryMeaning(word, options.preferredLang());
+      const preferred = options.preferredLang();
+      const meaning = primaryMeaning(word, preferred);
       const line = node("p", "ilmt-library-meaning", meaning || "释义还没生成");
       if (!meaning) line.classList.add("is-placeholder");
       item.appendChild(line);
+      const shownLang = primaryGlossLang(word, preferred);
+      const others = word.glosses.filter((gloss) => gloss.lang !== shownLang && gloss.meaning.trim());
+      if (others.length > 0) {
+        item.appendChild(
+          node(
+            "p",
+            "ilmt-library-other-glosses",
+            others.map((gloss) => `${langName(gloss.lang)}：${gloss.meaning}`).join(" · "),
+          ),
+        );
+      }
     }
 
     const source = renderSource(word);
