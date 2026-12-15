@@ -1348,6 +1348,13 @@ button:focus-visible {
   color: var(--ilmt-accent);
 }
 
+.ilmt-review-missed {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ilmt-muted);
+}
+
 .ilmt-review-scene-refresh {
   appearance: none;
   align-self: flex-start;

@@ -258,6 +258,8 @@ interface ReviewState {
   answered: number;
   /** Cards answered with 没想起来 this round; the only number worth reporting. */
   missed: number;
+  /** Surfaces missed this round, in answer order; undo removes the latest. */
+  missedWords: Array<{ id: string; surface: string }>;
   phase: ReviewPhase;
   busy: boolean;
   /** True after "结束": a late storage reload must not resurrect the queue. */
@@ -401,6 +403,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     total: 0,
     answered: 0,
     missed: 0,
+    missedWords: [],
     phase: "prompt",
     busy: false,
     ended: false,
@@ -933,6 +936,8 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       );
       if (graduated) card.appendChild(graduated);
       card.appendChild(node("p", "ilmt-review-done-today", `今天已复习 ${todayReviewed} 个`));
+      const missedEarly = renderMissedWords();
+      if (missedEarly) card.appendChild(missedEarly);
 
       const again = node("button", "ilmt-review-continue", "继续复习");
       again.type = "button";
@@ -940,6 +945,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
         state.ended = false;
         state.answered = 0;
         state.missed = 0;
+        state.missedWords = [];
         state.graduated = [];
         state.receipt = null;
         state.phase = "prompt";
@@ -981,7 +987,20 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     }
     if (graduated) card.appendChild(graduated);
     card.appendChild(node("p", "ilmt-review-done-today", `今天已复习 ${todayReviewed} 个`));
+    const missedList = renderMissedWords();
+    if (missedList) card.appendChild(missedList);
     container.appendChild(card);
+  }
+
+  /** The words missed this round, so the finish page is a real review list. */
+  function renderMissedWords(): HTMLElement | null {
+    if (state.missedWords.length === 0) return null;
+    const names = state.missedWords.slice(0, 8).map((item) => item.surface);
+    const text =
+      state.missedWords.length > 8
+        ? `没想起来：${names.join("、")} 等 ${state.missedWords.length} 个`
+        : `没想起来：${names.join("、")}`;
+    return node("p", "ilmt-review-missed", text);
   }
 
   /** One line above the card: the word just passed, and one way back. */
@@ -1049,6 +1068,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       state.ended = false;
       state.answered = 0;
       state.missed = 0;
+      state.missedWords = [];
       state.receipt = null;
       state.graduated = [];
       render();
@@ -1361,7 +1381,10 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
 
     draft = "";
     state.answered += 1;
-    if (grade === "again") state.missed += 1;
+    if (grade === "again") {
+      state.missed += 1;
+      state.missedWords.push({ id: updated.id, surface: updated.surface });
+    }
 
     const dueAt = updated.dueAt ?? null;
     // Anchor to the write's own timestamp: the panel's clock is a few ms later
@@ -1483,7 +1506,11 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     state.receipt = null;
     state.graduated = state.graduated.filter((word) => word.id !== receipt.id);
     state.answered = Math.max(0, state.answered - 1);
-    if (receipt.grade === "again") state.missed = Math.max(0, state.missed - 1);
+    if (receipt.grade === "again") {
+      state.missed = Math.max(0, state.missed - 1);
+      const index = state.missedWords.map((item) => item.id).lastIndexOf(receipt.id);
+      if (index >= 0) state.missedWords.splice(index, 1);
+    }
     // Undo brings the card back even after 结束, without resetting this round.
     state.ended = false;
     state.phase = "prompt";

@@ -985,9 +985,39 @@ describe("library shelf and the three endings", () => {
       expect(root.querySelector(".ilmt-review-done-title")?.textContent).toBe("3 个都过完了");
     });
     expect(root.querySelector(".ilmt-review-done-summary")?.textContent).toBe("1 个没想起来");
+    expect(root.querySelector(".ilmt-review-missed")?.textContent).toBe("没想起来：word3");
     expect(root.textContent).not.toContain("认识");
     expect(root.textContent).not.toContain("明日还有");
     expect(root.querySelector(".ilmt-review-done-today")?.textContent).toBe("今天已复习 3 个");
+    view.destroy();
+  });
+
+  it("removes a missed word from the finish list when its review is undone", async () => {
+    const { root, view } = mountStored([word(1)], {
+      mnemonic: vi.fn().mockResolvedValue({
+        ok: true as const,
+        mnemonic: { caption: "猫把词抱进怀里", lang: "zh", at: NOW },
+      }),
+      effect: () => stageEffect(),
+    });
+    await view.refresh();
+    pick(root, "again");
+    await vi.waitFor(() => expect(root.querySelector(".ilmt-review-next")).toBeTruthy());
+    root.querySelector<HTMLButtonElement>(".ilmt-review-next")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-missed")?.textContent).toBe("没想起来：word1");
+    });
+
+    root.querySelector<HTMLButtonElement>(".ilmt-review-receipt-undo")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-word")?.textContent).toBe("word1");
+    });
+    pick(root, "good");
+    root.querySelector<HTMLButtonElement>(".ilmt-review-next")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-done-title")?.textContent).toBe("1 个都过完了");
+    });
+    expect(root.querySelector(".ilmt-review-missed")).toBeNull();
     view.destroy();
   });
 
