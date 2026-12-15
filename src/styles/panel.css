@@ -1162,6 +1162,18 @@ button:focus-visible {
   color: var(--ilmt-muted);
 }
 
+.ilmt-library-sort {
+  min-height: 34px;
+  box-sizing: border-box;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: var(--ilmt-input);
+  color: var(--ilmt-text);
+  font: inherit;
+  font-size: 12px;
+}
+
 .ilmt-library-list {
   display: flex;
   flex: 1;

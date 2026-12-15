@@ -25,27 +25,47 @@ const IMPORT_ERRORS: Record<string, string> = {
 };
 
 export type LibraryFilter = "all" | "learning" | "mastered";
+export type LibrarySort = "newest" | "alphabetical" | "due" | "reviews";
 
 export interface LibraryQuery {
   filter: LibraryFilter;
   query: string;
+  sort?: LibrarySort;
 }
 
-/** Newest first, with a stable id tie-break, after status and text filtering. */
+/** Filtered, sorted with a stable id tie-break. Default order is newest first. */
 export function filterLibraryWords(
   words: readonly LearningWord[],
-  { filter, query }: LibraryQuery,
+  { filter, query, sort = "newest" }: LibraryQuery,
 ): LearningWord[] {
   const needle = query.trim().toLocaleLowerCase();
-  return words
+  const filtered = words
     .filter((word) => filter === "all" || word.status === filter)
     .filter(
       (word) =>
         !needle ||
         word.surface.toLocaleLowerCase().includes(needle) ||
         word.glosses.some((gloss) => gloss.meaning.toLocaleLowerCase().includes(needle)),
-    )
-    .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+    );
+  const byId = (a: LearningWord, b: LearningWord): number => a.id.localeCompare(b.id);
+  switch (sort) {
+    case "alphabetical":
+      return filtered.sort(
+        (a, b) =>
+          a.surface.localeCompare(b.surface, undefined, { sensitivity: "base" }) || byId(a, b),
+      );
+    case "due":
+      return filtered.sort((a, b) => {
+        const left = a.dueAt ?? Number.POSITIVE_INFINITY;
+        const right = b.dueAt ?? Number.POSITIVE_INFINITY;
+        return left - right || b.createdAt - a.createdAt || byId(a, b);
+      });
+    case "reviews":
+      return filtered.sort((a, b) => b.reviewsCount - a.reviewsCount || byId(a, b));
+    case "newest":
+    default:
+      return filtered.sort((a, b) => b.createdAt - a.createdAt || byId(a, b));
+  }
 }
 
 export interface LibraryViewOptions {
@@ -92,6 +112,19 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const toolbar = node("div", "ilmt-library-toolbar");
   const filters = node("div", "ilmt-library-filters");
   const search = node("input", "ilmt-library-search");
+  const sort = node("select", "ilmt-library-sort");
+  sort.setAttribute("aria-label", "排序词库");
+  for (const [value, label] of [
+    ["newest", "最新收录"],
+    ["alphabetical", "字母顺序"],
+    ["due", "最快到期"],
+    ["reviews", "复习最多"],
+  ] as Array<[LibrarySort, string]>) {
+    const option = node("option", "", label);
+    option.value = value;
+    sort.appendChild(option);
+  }
+  sort.value = "newest";
   const exports = node("div", "ilmt-library-exports");
   const importInput = node("input", "ilmt-library-import-input");
   importInput.type = "file";
@@ -106,6 +139,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   let all: LearningState | null = null;
   let filter: LibraryFilter = "all";
   let query = "";
+  let sortOrder: LibrarySort = "newest";
   let editingId: string | null = null;
   let confirmingId: string | null = null;
   let errorId: string | null = null;
@@ -135,6 +169,10 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     query = search.value;
     renderList();
   });
+  sort.addEventListener("change", () => {
+    sortOrder = sort.value as LibrarySort;
+    renderList();
+  });
 
   for (const [format, label] of [
     ["csv", "导出 CSV"],
@@ -156,7 +194,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     void runImport(file);
   });
   exports.append(importButton, importInput);
-  toolbar.append(filters, search, exports);
+  toolbar.append(filters, search, sort, exports);
   element.append(toolbar, importStatus, stats, list);
 
   function renderStats(): void {
@@ -431,7 +469,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     renderStats();
     list.replaceChildren();
     if (!all) return;
-    const words = filterLibraryWords(all.words, { filter, query });
+    const words = filterLibraryWords(all.words, { filter, query, sort: sortOrder });
     if (words.length === 0) {
       list.appendChild(node("p", "ilmt-library-empty", "没有匹配的词"));
       return;

@@ -206,6 +206,43 @@ describe("filters and search", () => {
   });
 });
 
+describe("sorting", () => {
+  it("orders by newest, alphabet, earliest due, and review count", () => {
+    const words = [
+      word(1, { id: "en:beta", surface: "beta", createdAt: 20, dueAt: NOW + 3000, reviewsCount: 2 }),
+      word(2, { id: "en:alpha", surface: "alpha", createdAt: 10, dueAt: null, status: "mastered", reviewsCount: 9 }),
+      word(3, { id: "en:Gamma", surface: "Gamma", createdAt: 30, dueAt: NOW + 1000, reviewsCount: 5 }),
+    ];
+    const ids = (sort: "newest" | "alphabetical" | "due" | "reviews") =>
+      filterLibraryWords(words, { filter: "all", query: "", sort }).map((item) => item.id);
+    expect(ids("newest")).toEqual(["en:Gamma", "en:beta", "en:alpha"]);
+    expect(ids("alphabetical")).toEqual(["en:alpha", "en:beta", "en:Gamma"]);
+    expect(ids("due")).toEqual(["en:Gamma", "en:beta", "en:alpha"]);
+    expect(ids("reviews")).toEqual(["en:alpha", "en:Gamma", "en:beta"]);
+  });
+
+  it("switches sort order from the toolbar without losing the search box", async () => {
+    const { root, view } = mountLibrary([
+      word(1, { id: "en:beta", surface: "beta", createdAt: 20, dueAt: NOW + 3000 }),
+      word(2, { id: "en:alpha", surface: "alpha", createdAt: 10, dueAt: NOW + 1000 }),
+    ]);
+    await view.refresh();
+    await openLibrary(root);
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:beta", "en:alpha"]);
+
+    const sort = root.querySelector<HTMLSelectElement>(".ilmt-library-sort")!;
+    sort.value = "alphabetical";
+    sort.dispatchEvent(new Event("change"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:alpha", "en:beta"]);
+
+    sort.value = "due";
+    sort.dispatchEvent(new Event("change"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:alpha", "en:beta"]);
+    expect(root.querySelector<HTMLInputElement>(".ilmt-library-search")).toBeTruthy();
+    view.destroy();
+  });
+});
+
 describe("inline editing", () => {
   it("saves, cancels and cancels with Escape without losing the store", async () => {
     const { root, view, updateWord, store } = mountLibrary([
