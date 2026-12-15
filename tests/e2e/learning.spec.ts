@@ -597,7 +597,7 @@ test.describe("learning loop", () => {
     }
   });
 
-  test("manages the vocabulary library inline: edit, reset and delete", async () => {
+  test("manages the vocabulary library inline: edit, reset, delete and undo", async () => {
     try {
       const { extension: ext, page } = await openClaimCard();
       await claim(page.locator("[role=tooltip]"));
@@ -648,8 +648,11 @@ test.describe("learning loop", () => {
       await panel.locator(".ilmt-library-confirm-delete").click();
 
       await expect.poll(async () => (await readWords(ext.worker)).length).toBe(0);
-      await expect(panel.locator(".ilmt-review-done-title")).toHaveText("还没有收录的词");
-      await expect(panel.locator(".ilmt-library")).toHaveCount(0);
+      await expect(panel.locator(".ilmt-library-empty")).toHaveText("没有匹配的词");
+      await expect(panel.locator(".ilmt-library-undo-text")).toHaveText("已删除「outlive」");
+      await panel.locator(".ilmt-library-undo-delete").click();
+      await expect.poll(async () => (await readWords(ext.worker)).length).toBe(1);
+      await expect(panel.locator(".ilmt-library-item").first()).toBeVisible();
     } finally {
       await cleanup();
     }
