@@ -258,8 +258,13 @@ interface ReviewState {
   answered: number;
   /** Cards answered with 没想起来 this round; the only number worth reporting. */
   missed: number;
-  /** Surfaces missed this round, in answer order; undo removes the latest. */
-  missedWords: Array<{ id: string; surface: string }>;
+  /** Cards missed this round, in answer order; undo removes the latest. */
+  missedWords: LearningWord[];
+  /**
+   * Missed cards replayed right away, outside the schedule. Non-empty means
+   * the queue is a practice queue, and storage reloads must not rebuild it.
+   */
+  practice: LearningWord[];
   phase: ReviewPhase;
   busy: boolean;
   /** True after "结束": a late storage reload must not resurrect the queue. */
@@ -404,6 +409,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     answered: 0,
     missed: 0,
     missedWords: [],
+    practice: [],
     phase: "prompt",
     busy: false,
     ended: false,
@@ -943,11 +949,14 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       card.appendChild(node("p", "ilmt-review-done-today", `今天已复习 ${todayReviewed} 个`));
       const missedEarly = renderMissedWords();
       if (missedEarly) card.appendChild(missedEarly);
+      const retryEarly = renderRetryMissed();
+      if (retryEarly) card.appendChild(retryEarly);
 
       const again = node("button", "ilmt-review-continue", "继续复习");
       again.type = "button";
       again.addEventListener("click", () => {
         state.ended = false;
+        state.practice = [];
         state.answered = 0;
         state.missed = 0;
         state.missedWords = [];
@@ -995,6 +1004,8 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     card.appendChild(node("p", "ilmt-review-done-today", `今天已复习 ${todayReviewed} 个`));
     const missedList = renderMissedWords();
     if (missedList) card.appendChild(missedList);
+    const retry = renderRetryMissed();
+    if (retry) card.appendChild(retry);
     container.appendChild(card);
   }
 
@@ -1007,6 +1018,52 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
         ? `没想起来：${names.join("、")} 等 ${state.missedWords.length} 个`
         : `没想起来：${names.join("、")}`;
     return node("p", "ilmt-review-missed", text);
+  }
+
+  /**
+   * A round's misses are the only cards worth repeating today; this replays
+   * them immediately instead of making the user wait for the next interval.
+   */
+  function renderRetryMissed(): HTMLButtonElement | null {
+    if (state.missedWords.length === 0) return null;
+    const count = new Set(state.missedWords.map((item) => item.id)).size;
+    const retry = node(
+      "button",
+      "ilmt-review-retry",
+      count > 1 ? `再练一遍这 ${count} 个` : "再练一遍这 1 个",
+    );
+    retry.type = "button";
+    retry.addEventListener("click", () => retryMissed());
+    return retry;
+  }
+
+  /** Rebuild the queue from this round's misses, skipping the schedule. */
+  function retryMissed(): void {
+    if (destroyed || state.busy) return;
+    const practice: LearningWord[] = [];
+    const seen = new Set<string>();
+    for (const item of state.missedWords) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      practice.push(state.all?.words.find((word) => word.id === item.id) ?? item);
+    }
+    if (practice.length === 0) return;
+    state.practice = practice;
+    state.queue = [...practice];
+    state.total = practice.length;
+    state.answered = 0;
+    state.missed = 0;
+    state.missedWords = [];
+    state.graduated = [];
+    state.receipt = null;
+    state.ended = false;
+    state.phase = "prompt";
+    state.error = null;
+    pendingGrade = null;
+    draft = "";
+    activeContextIndex = 0;
+    render();
+    focusReveal();
   }
 
   /** One line above the card: the word just passed, and one way back. */
@@ -1052,6 +1109,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       updatedAt: deps.now(),
     };
     state.queue = state.queue.filter((word) => word.id !== id);
+    state.practice = state.practice.filter((word) => word.id !== id);
     state.graduated = state.graduated.filter((word) => word.id !== id);
     if (state.receipt?.id === id) state.receipt = null;
     if (wasCurrent) {
@@ -1252,6 +1310,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
       state.answered = 0;
       state.missed = 0;
       state.missedWords = [];
+      state.practice = [];
       state.graduated = [];
       state.receipt = null;
       state.ended = false;
@@ -1357,6 +1416,13 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
 
     const previousId = current()?.id;
     state.all = next;
+    // Practice cards replay outside the schedule; a storage write (usually our
+    // own answer) must not rebuild the queue and drop the rest of the round.
+    if (state.practice.length > 0) {
+      state.total = state.answered + state.practice.length;
+      render();
+      return;
+    }
     // Words answered earlier in this round are no longer due, so the fresh
     // queue is exactly the remaining work; keep the round's score separate.
     state.queue = buildReviewQueue(next, { termLang: queueLang, now: deps.now() });
@@ -1435,7 +1501,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     state.answered += 1;
     if (grade === "again") {
       state.missed += 1;
-      state.missedWords.push({ id: updated.id, surface: updated.surface });
+      state.missedWords.push(updated);
     }
 
     const dueAt = updated.dueAt ?? null;
@@ -1457,6 +1523,12 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
 
     pendingGrade = null;
     state.queue.shift();
+    if (state.practice.length > 0) {
+      state.practice = [...state.queue];
+      // Practice runs outside the schedule; closing it here keeps a storage
+      // reload from turning the finish page back into a fresh card.
+      if (state.practice.length === 0) state.ended = true;
+    }
     activeContextIndex = 0;
     state.phase = "prompt";
     state.error = null;
@@ -1556,6 +1628,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     }
 
     state.receipt = null;
+    state.practice = [];
     state.graduated = state.graduated.filter((word) => word.id !== receipt.id);
     state.answered = Math.max(0, state.answered - 1);
     if (receipt.grade === "again") {
@@ -1589,6 +1662,7 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     }
     if (destroyed) return;
     state.queue = [];
+    state.practice = [];
     activeContextIndex = 0;
     state.phase = "prompt";
     state.error = null;

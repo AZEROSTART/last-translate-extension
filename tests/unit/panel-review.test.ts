@@ -1030,6 +1030,110 @@ describe("library shelf and the three endings", () => {
     view.destroy();
   });
 
+  it("replays the missed cards right away instead of waiting for the schedule", async () => {
+    const { root, view, store } = mountStored([word(1), word(2)], {
+      mnemonic: vi.fn().mockResolvedValue({
+        ok: true as const,
+        mnemonic: { caption: "猫把词抱进怀里", lang: "zh", at: NOW },
+      }),
+      effect: () => stageEffect(),
+    });
+    await view.refresh();
+
+    pick(root, "again");
+    await vi.waitFor(() => expect(root.querySelector(".ilmt-review-next")).toBeTruthy());
+    nextCard(root);
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-word")?.textContent).toBe("word2");
+    });
+    pick(root, "good");
+    nextCard(root);
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-done-title")?.textContent).toBe("2 个都过完了");
+    });
+    const retry = root.querySelector<HTMLButtonElement>(".ilmt-review-retry")!;
+    expect(retry.textContent).toBe("再练一遍这 1 个");
+    retry.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-cue")?.textContent).toBe("词1");
+    });
+    expect(root.querySelector(".ilmt-review-progress")?.textContent).toBe("1 / 1");
+    // A storage write during practice must not rebuild the queue from dueAt.
+    await view.refresh();
+    expect(root.querySelector(".ilmt-review-cue")?.textContent).toBe("词1");
+
+    root.querySelector<HTMLButtonElement>(".ilmt-review-reveal")!.click();
+    pick(root, "good");
+    nextCard(root);
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-done-title")?.textContent).toBe("1 个都过完了");
+    });
+    expect(root.querySelector(".ilmt-review-missed")).toBeNull();
+    expect(root.querySelector(".ilmt-review-retry")).toBeNull();
+    expect(store().words.find((item) => item.id === "en:word1")?.dueAt).toBe(NOW + 24 * HOUR);
+    view.destroy();
+  });
+
+  it("offers the replay again when a practice card is still missed", async () => {
+    const { root, view } = mountStored([word(1)], {
+      mnemonic: vi.fn().mockResolvedValue({
+        ok: true as const,
+        mnemonic: { caption: "猫把词抱进怀里", lang: "zh", at: NOW },
+      }),
+      effect: () => stageEffect(),
+    });
+    await view.refresh();
+    pick(root, "again");
+    await vi.waitFor(() => expect(root.querySelector(".ilmt-review-next")).toBeTruthy());
+    nextCard(root);
+    await vi.waitFor(() => expect(root.querySelector(".ilmt-review-retry")).toBeTruthy());
+
+    root.querySelector<HTMLButtonElement>(".ilmt-review-retry")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-cue")?.textContent).toBe("词1");
+    });
+    root.querySelector<HTMLButtonElement>(".ilmt-review-reveal")!.click();
+    pick(root, "again");
+    await vi.waitFor(() => expect(root.querySelector(".ilmt-review-next")).toBeTruthy());
+    nextCard(root);
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-missed")?.textContent).toBe("没想起来：word1");
+    });
+    expect(root.querySelector(".ilmt-review-done-summary")?.textContent).toBe("1 个没想起来");
+    expect(root.querySelector(".ilmt-review-retry")?.textContent).toBe("再练一遍这 1 个");
+    view.destroy();
+  });
+
+  it("leaves the replay reachable after ending a round early", async () => {
+    const { root, view } = mountStored([word(1), word(2)], {
+      mnemonic: vi.fn().mockResolvedValue({
+        ok: true as const,
+        mnemonic: { caption: "猫把词抱进怀里", lang: "zh", at: NOW },
+      }),
+      effect: () => stageEffect(),
+    });
+    await view.refresh();
+    pick(root, "again");
+    await vi.waitFor(() => expect(root.querySelector(".ilmt-review-next")).toBeTruthy());
+    nextCard(root);
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-word")?.textContent).toBe("word2");
+    });
+    root.querySelector<HTMLButtonElement>(".ilmt-review-end")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-done-title")?.textContent).toBe("本轮先到这");
+    });
+
+    root.querySelector<HTMLButtonElement>(".ilmt-review-retry")!.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-review-cue")?.textContent).toBe("词1");
+    });
+    expect(root.querySelector(".ilmt-review-progress")?.textContent).toBe("1 / 1");
+    view.destroy();
+  });
+
   it("removes a missed word from the finish list when its review is undone", async () => {
     const { root, view } = mountStored([word(1)], {
       mnemonic: vi.fn().mockResolvedValue({
@@ -1056,6 +1160,7 @@ describe("library shelf and the three endings", () => {
       expect(root.querySelector(".ilmt-review-done-title")?.textContent).toBe("1 个都过完了");
     });
     expect(root.querySelector(".ilmt-review-missed")).toBeNull();
+    expect(root.querySelector(".ilmt-review-retry")).toBeNull();
     view.destroy();
   });
 

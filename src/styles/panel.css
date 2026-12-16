@@ -1355,6 +1355,30 @@ button:focus-visible {
   color: var(--ilmt-muted);
 }
 
+/* Replaying this round's misses beats waiting for the next interval. */
+.ilmt-review-retry {
+  appearance: none;
+  margin-top: 2px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--ilmt-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ilmt-accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ilmt-review-retry:hover {
+  background: rgba(45, 212, 191, 0.12);
+}
+
+.ilmt-review-retry:focus-visible {
+  outline: 2px solid var(--ilmt-accent);
+  outline-offset: 2px;
+}
+
 .ilmt-review-lang-filter {
   display: flex;
   align-items: center;
