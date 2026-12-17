@@ -1222,6 +1222,11 @@ button:focus-visible {
   border-radius: 8px;
 }
 
+.ilmt-library-export:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .ilmt-library-import-status {
   margin: 0;
   font-size: 12px;

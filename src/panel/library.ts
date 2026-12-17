@@ -90,7 +90,8 @@ export interface LibraryViewOptions {
   resetWord(id: string): Promise<LearningState | null>;
   deleteWord(id: string): Promise<LearningState | null>;
   restoreWord(word: LearningWord): Promise<LearningState | null>;
-  download(format: "csv" | "json"): void;
+  /** Export the given words (the current view) or the whole store when omitted. */
+  download(format: "csv" | "json", words?: readonly LearningWord[]): void;
   importJson(raw: string): Promise<ImportLearningResponse>;
   dailyGoal(): number;
 }
@@ -236,6 +237,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     renderList();
   });
 
+  const exportButtons: HTMLButtonElement[] = [];
   for (const [format, label] of [
     ["csv", "导出 CSV"],
     ["json", "导出 JSON"],
@@ -243,8 +245,36 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     const button = node("button", "ilmt-library-export", label);
     button.type = "button";
     button.dataset.format = format;
-    button.addEventListener("click", () => options.download(format));
+    button.addEventListener("click", () => {
+      const words = visibleWords();
+      if (words.length === 0) return;
+      options.download(format, words);
+    });
+    exportButtons.push(button);
     exports.appendChild(button);
+  }
+
+  /** What the toolbar currently shows: the export set, in view order. */
+  function visibleWords(): LearningWord[] {
+    if (!all) return [];
+    return filterLibraryWords(all.words, {
+      filter,
+      query,
+      sort: sortOrder,
+      lang: langFilter,
+      now: options.now(),
+    });
+  }
+
+  /** Say on the button itself when an export covers only the filtered view. */
+  function renderExportState(count: number): void {
+    const narrowed = filter !== "all" || langFilter !== "all" || query.trim() !== "";
+    for (const button of exportButtons) {
+      const format = (button.dataset.format ?? "").toUpperCase();
+      button.disabled = !all || count === 0;
+      button.textContent = narrowed ? `导出 ${format}（${count}）` : `导出 ${format}`;
+      button.title = narrowed ? `导出当前筛选的 ${count} 个词` : "导出全部词库";
+    }
   }
 
   const importButton = node("button", "ilmt-library-import", "导入 JSON / CSV");
@@ -658,14 +688,12 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     renderStats();
     renderLangOptions();
     list.replaceChildren();
-    if (!all) return;
-    const words = filterLibraryWords(all.words, {
-      filter,
-      query,
-      sort: sortOrder,
-      lang: langFilter,
-      now: options.now(),
-    });
+    if (!all) {
+      renderExportState(0);
+      return;
+    }
+    const words = visibleWords();
+    renderExportState(words.length);
     if (words.length === 0) {
       list.appendChild(node("p", "ilmt-library-empty", "没有匹配的词"));
       return;

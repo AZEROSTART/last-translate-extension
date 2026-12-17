@@ -628,6 +628,118 @@ describe("local export", () => {
     URL.revokeObjectURL = originalRevoke;
     view.destroy();
   });
+
+  it("exports only the words the current filter, search and language show", async () => {
+    const download = vi.fn();
+    const { root, view } = mountLibrary(
+      [
+        word(1, { id: "en:alpha", surface: "alpha" }),
+        word(2, { id: "en:beta", surface: "beta" }),
+        word(3, { id: "ja:gamma", termLang: "ja", surface: "gamma" }),
+      ],
+      { download },
+    );
+    await view.refresh();
+    await openLibrary(root);
+
+    const csv = root.querySelector<HTMLButtonElement>('.ilmt-library-export[data-format="csv"]')!;
+    const json = root.querySelector<HTMLButtonElement>('.ilmt-library-export[data-format="json"]')!;
+    expect(csv.textContent).toBe("导出 CSV");
+    expect(csv.title).toBe("导出全部词库");
+    csv.click();
+    expect(download).toHaveBeenLastCalledWith(
+      "csv",
+      expect.arrayContaining([
+        expect.objectContaining({ id: "en:alpha" }),
+        expect.objectContaining({ id: "en:beta" }),
+        expect.objectContaining({ id: "ja:gamma" }),
+      ]),
+    );
+    expect(download.mock.calls.at(-1)![1]).toHaveLength(3);
+
+    const search = root.querySelector<HTMLInputElement>(".ilmt-library-search")!;
+    search.value = "beta";
+    search.dispatchEvent(new Event("input"));
+    expect(csv.textContent).toBe("导出 CSV（1）");
+    expect(csv.title).toBe("导出当前筛选的 1 个词");
+    json.click();
+    expect(download).toHaveBeenLastCalledWith("json", [
+      expect.objectContaining({ id: "en:beta" }),
+    ]);
+
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    const lang = root.querySelector<HTMLSelectElement>(".ilmt-library-lang")!;
+    lang.value = "ja";
+    lang.dispatchEvent(new Event("change"));
+    expect(csv.textContent).toBe("导出 CSV（1）");
+    csv.click();
+    expect(download).toHaveBeenLastCalledWith("csv", [
+      expect.objectContaining({ id: "ja:gamma" }),
+    ]);
+
+    root.querySelector<HTMLButtonElement>('.ilmt-library-filter[data-filter="due"]')!.click();
+    expect(rows(root)).toHaveLength(0);
+    expect(csv.disabled).toBe(true);
+    const calls = download.mock.calls.length;
+    csv.click();
+    expect(download).toHaveBeenCalledTimes(calls);
+
+    root.querySelector<HTMLButtonElement>('.ilmt-library-filter[data-filter="all"]')!.click();
+    expect(csv.disabled).toBe(false);
+    view.destroy();
+  });
+
+  it("writes only the scoped words through the real local download", async () => {
+    class FakeBlob {
+      constructor(
+        public parts: string[],
+        public options: { type: string },
+      ) {}
+      get type(): string {
+        return this.options.type;
+      }
+    }
+    const createObjectURL = vi.fn((_blob: unknown) => "blob:scoped");
+    const revokeObjectURL = vi.fn();
+    const originalBlob = globalThis.Blob;
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    vi.stubGlobal("Blob", FakeBlob as unknown as typeof Blob);
+    URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const current = state([
+      word(1, { id: "en:alpha", surface: "alpha" }),
+      word(2, { id: "en:beta", surface: "beta" }),
+    ]);
+    const view = mountReview(root, { getState: async () => current, now: () => NOW });
+    await view.refresh();
+    await openLibrary(root);
+
+    const search = root.querySelector<HTMLInputElement>(".ilmt-library-search")!;
+    search.value = "alpha";
+    search.dispatchEvent(new Event("input"));
+    root.querySelector<HTMLButtonElement>('.ilmt-library-export[data-format="csv"]')!.click();
+    const csv = (createObjectURL.mock.calls[0][0] as unknown as FakeBlob).parts[0];
+    expect(csv).toContain("alpha");
+    expect(csv).not.toContain("beta");
+
+    root.querySelector<HTMLButtonElement>('.ilmt-library-export[data-format="json"]')!.click();
+    const json = (createObjectURL.mock.calls[1][0] as unknown as FakeBlob).parts[0];
+    expect(json).toContain('"surface": "alpha"');
+    expect(json).not.toContain('"surface": "beta"');
+    expect(json).toContain('"stats"');
+
+    click.mockRestore();
+    vi.stubGlobal("Blob", originalBlob);
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+    view.destroy();
+  });
 });
 
 describe("keyboard and sources", () => {

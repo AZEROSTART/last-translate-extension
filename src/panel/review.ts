@@ -86,8 +86,8 @@ export interface ReviewDeps {
   resetWord(message: ResetWordMessage): Promise<ResetWordResponse>;
   deleteWord(message: DeleteWordMessage): Promise<DeleteWordResponse>;
   restoreWord(message: RestoreWordMessage): Promise<RestoreWordResponse>;
-  /** Write the vocabulary to a local file; never touches the network. */
-  download(format: "csv" | "json"): void;
+  /** Write words to a local file (whole store when omitted); never the network. */
+  download(format: "csv" | "json", words?: readonly LearningWord[]): void;
   /** Merge a local JSON/CSV import into the store through the background. */
   importLearning(message: ImportLearningMessage): Promise<ImportLearningResponse>;
   /** Daily review target; 0 hides the progress line. */
@@ -385,12 +385,15 @@ export function mountReview(target: HTMLElement, over: ReviewOptions = {}): Revi
     dailyGoal: over.dailyGoal ?? (() => 20),
     download:
       over.download ??
-      ((format) => {
+      ((format, words) => {
         const all = state.all;
         if (!all) return;
+        const scoped = words ?? all.words;
         const csv = format === "csv";
         saveLocalFile(
-          csv ? exportLearningCsv(all.words, defaultGlossLang()) : exportLearningJson(all),
+          csv
+            ? exportLearningCsv(scoped, defaultGlossLang())
+            : exportLearningJson({ ...all, words: [...scoped] }),
           exportFilename(format, deps.now()),
           csv ? "text/csv;charset=utf-8" : "application/json;charset=utf-8",
         );
