@@ -1199,6 +1199,7 @@ button:focus-visible {
 
 .ilmt-library-filter,
 .ilmt-library-export,
+.ilmt-library-copy,
 .ilmt-library-import {
   appearance: none;
   min-height: 32px;
@@ -1218,25 +1219,30 @@ button:focus-visible {
 }
 
 .ilmt-library-export,
+.ilmt-library-copy,
 .ilmt-library-import {
   border-radius: 8px;
 }
 
-.ilmt-library-export:disabled {
+.ilmt-library-export:disabled,
+.ilmt-library-copy:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
+.ilmt-library-copy-status,
 .ilmt-library-import-status {
   margin: 0;
   font-size: 12px;
   color: var(--ilmt-muted);
 }
 
+.ilmt-library-copy-status.success,
 .ilmt-library-import-status.success {
   color: var(--ilmt-accent);
 }
 
+.ilmt-library-copy-status.error,
 .ilmt-library-import-status.error {
   color: var(--ilmt-danger, #c0392b);
 }

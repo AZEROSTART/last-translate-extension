@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createLibraryView, filterLibraryWords } from "../../src/panel/library";
+import {
+  createLibraryView,
+  filterLibraryWords,
+  libraryCopyText,
+} from "../../src/panel/library";
 import { mountReview, type ReviewOptions } from "../../src/panel/review";
 import {
   deleteWord as deleteWordFromState,
@@ -739,6 +743,88 @@ describe("local export", () => {
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
     view.destroy();
+  });
+});
+
+describe("copy list", () => {
+  it("copies the visible words as tab-separated lines with status and failure notes", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const { root, view } = mountLibrary([
+      word(1, { id: "en:alpha", surface: "alpha" }),
+      word(2, {
+        id: "en:beta",
+        surface: "beta",
+        glosses: [{ lang: "zh", meaning: "测试", source: "translation", at: NOW }],
+      }),
+    ]);
+    await view.refresh();
+    await openLibrary(root);
+
+    const copy = root.querySelector<HTMLButtonElement>(".ilmt-library-copy")!;
+    expect(copy.textContent).toBe("复制词表");
+    expect(copy.title).toBe("复制全部词库（单词与释义，Tab 分隔）");
+    copy.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-copy-status")?.textContent).toBe(
+        "已复制 2 个词（Tab 分隔）",
+      );
+    });
+    expect(writeText).toHaveBeenLastCalledWith("alpha\t词1\nbeta\t测试");
+    expect(
+      root.querySelector(".ilmt-library-copy-status")?.classList.contains("success"),
+    ).toBe(true);
+
+    const search = root.querySelector<HTMLInputElement>(".ilmt-library-search")!;
+    search.value = "alpha";
+    search.dispatchEvent(new Event("input"));
+    expect(copy.textContent).toBe("复制词表（1）");
+    expect(copy.title).toBe("复制当前筛选的 1 个词（单词与释义，Tab 分隔）");
+    copy.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-copy-status")?.textContent).toBe(
+        "已复制 1 个词（Tab 分隔）",
+      );
+    });
+    expect(writeText).toHaveBeenLastCalledWith("alpha\t词1");
+
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    copy.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-copy-status")?.textContent).toBe(
+        "复制失败 · 请改用导出",
+      );
+    });
+    expect(
+      root.querySelector(".ilmt-library-copy-status")?.classList.contains("error"),
+    ).toBe(true);
+
+    delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+    const calls = writeText.mock.calls.length;
+    copy.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-copy-status")?.textContent).toBe(
+        "复制失败 · 请改用导出",
+      );
+    });
+    expect(writeText).toHaveBeenCalledTimes(calls);
+
+    search.value = "no-such-word";
+    search.dispatchEvent(new Event("input"));
+    expect(copy.disabled).toBe(true);
+
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    expect(copy.disabled).toBe(false);
+    view.destroy();
+  });
+
+  it("leaves no trailing tab for a word without a meaning", () => {
+    const entry = word(1, { id: "en:bare", surface: "bare", glosses: [] });
+    expect(libraryCopyText([entry])).toBe("bare");
   });
 });
 

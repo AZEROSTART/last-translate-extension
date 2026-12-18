@@ -37,6 +37,19 @@ export interface LibraryQuery {
   now?: number;
 }
 
+/**
+ * Plain-text copy of the given words: one per line, term and primary meaning
+ * separated by a tab so Anki and spreadsheets split out the two columns.
+ */
+export function libraryCopyText(
+  words: readonly LearningWord[],
+  preferredLang = "",
+): string {
+  return words
+    .map((word) => `${word.surface}\t${primaryMeaning(word, preferredLang)}`.trimEnd())
+    .join("\n");
+}
+
 /** Filtered, sorted with a stable id tie-break. Default order is newest first. */
 export function filterLibraryWords(
   words: readonly LearningWord[],
@@ -183,6 +196,9 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const importStatus = node("p", "ilmt-library-import-status");
   importStatus.setAttribute("role", "status");
   importStatus.hidden = true;
+  const copyStatus = node("p", "ilmt-library-copy-status");
+  copyStatus.setAttribute("role", "status");
+  copyStatus.hidden = true;
   const stats = node("div", "ilmt-library-stats");
   const goalBox = node("div", "ilmt-library-goal");
   goalBox.hidden = true;
@@ -253,6 +269,34 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     exportButtons.push(button);
     exports.appendChild(button);
   }
+  const copyButton = node("button", "ilmt-library-copy", "复制词表");
+  copyButton.type = "button";
+  copyButton.addEventListener("click", () => void copyVisibleWords());
+  exports.appendChild(copyButton);
+
+  /** One line of status under the toolbar for the copy button only. */
+  function showCopyStatus(text: string, ok: boolean): void {
+    copyStatus.textContent = text;
+    copyStatus.className = `ilmt-library-copy-status ${ok ? "success" : "error"}`;
+    copyStatus.hidden = false;
+  }
+
+  async function copyVisibleWords(): Promise<void> {
+    const words = visibleWords();
+    if (words.length === 0) return;
+    const text = libraryCopyText(words, options.preferredLang());
+    try {
+      const clipboard = navigator.clipboard;
+      if (!clipboard || typeof clipboard.writeText !== "function") {
+        showCopyStatus("复制失败 · 请改用导出", false);
+        return;
+      }
+      await clipboard.writeText(text);
+      showCopyStatus(`已复制 ${words.length} 个词（Tab 分隔）`, true);
+    } catch {
+      showCopyStatus("复制失败 · 请改用导出", false);
+    }
+  }
 
   /** What the toolbar currently shows: the export set, in view order. */
   function visibleWords(): LearningWord[] {
@@ -275,6 +319,11 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       button.textContent = narrowed ? `导出 ${format}（${count}）` : `导出 ${format}`;
       button.title = narrowed ? `导出当前筛选的 ${count} 个词` : "导出全部词库";
     }
+    copyButton.disabled = !all || count === 0;
+    copyButton.textContent = narrowed ? `复制词表（${count}）` : "复制词表";
+    copyButton.title = narrowed
+      ? `复制当前筛选的 ${count} 个词（单词与释义，Tab 分隔）`
+      : "复制全部词库（单词与释义，Tab 分隔）";
   }
 
   const importButton = node("button", "ilmt-library-import", "导入 JSON / CSV");
@@ -287,7 +336,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   });
   exports.append(importButton, importInput);
   toolbar.append(filters, search, sort, langSelect, exports);
-  element.append(toolbar, importStatus, stats, goalBox, undoBar, list);
+  element.append(toolbar, copyStatus, importStatus, stats, goalBox, undoBar, list);
 
   function renderUndo(): void {
     undoBar.replaceChildren();
