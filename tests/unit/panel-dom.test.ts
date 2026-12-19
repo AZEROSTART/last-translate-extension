@@ -1653,6 +1653,67 @@ it("opens the history panel, switches conversations, and deletes after confirmat
   expect(document.querySelector<HTMLButtonElement>(".history-close")?.textContent).toBe("关闭");
 });
 
+it("filters conversation history by title, URL and message content", async () => {
+  const older = {
+    id: "s_older",
+    tabId: 7,
+    pageUrl: "https://old.test/one",
+    pageTitle: "旧文章",
+    createdAt: 100,
+    messages: [
+      { role: "user", content: "旧问题一", ts: 100 },
+      { role: "assistant", content: "关于 serendipity 的回答", ts: 200 },
+    ],
+  };
+  const newer = {
+    id: "s_newer",
+    tabId: 8,
+    pageUrl: "https://old.test/econ",
+    pageTitle: "Economics",
+    createdAt: 300,
+    messages: [{ role: "assistant", content: "第二个问题的回答", ts: 400 }],
+  };
+  installChrome({ history: [older, newer] });
+  await boot();
+
+  const historyButton = document.querySelector(".provider-history") as HTMLButtonElement;
+  const panel = document.querySelector(".history-panel") as HTMLElement;
+  historyButton.click();
+  const search = panel.querySelector<HTMLInputElement>(".history-search")!;
+  expect(search.getAttribute("aria-label")).toBe("搜索历史会话");
+  const ids = () =>
+    [...panel.querySelectorAll<HTMLElement>(".history-item")].map((row) => row.dataset.sessionId);
+  expect(ids()).toEqual(["s_newer", "s_older"]);
+
+  search.value = "SERENDIPITY";
+  search.dispatchEvent(new Event("input"));
+  expect(ids()).toEqual(["s_older"]);
+
+  search.value = "econ";
+  search.dispatchEvent(new Event("input"));
+  expect(ids()).toEqual(["s_newer"]);
+
+  search.value = "第二个问题";
+  search.dispatchEvent(new Event("input"));
+  expect(ids()).toEqual(["s_newer"]);
+
+  search.value = "zzz";
+  search.dispatchEvent(new Event("input"));
+  expect(ids()).toEqual([]);
+  expect(panel.querySelector(".history-empty")?.textContent).toBe("没有匹配的会话");
+
+  search.value = "";
+  search.dispatchEvent(new Event("input"));
+  expect(ids()).toEqual(["s_newer", "s_older"]);
+
+  search.value = "zzz";
+  search.dispatchEvent(new Event("input"));
+  historyButton.click();
+  historyButton.click();
+  expect(search.value).toBe("");
+  expect(ids()).toEqual(["s_newer", "s_older"]);
+});
+
 it("exports the current conversation as a local Markdown file", async () => {
   class FakeBlob {
     constructor(

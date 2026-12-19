@@ -133,7 +133,9 @@ let providerExport: HTMLButtonElement;
 let providerHistory: HTMLButtonElement;
 let historyPanel: HTMLElement;
 let historyList: HTMLElement;
+let historySearch: HTMLInputElement;
 let historyOpen = false;
+let historyQuery = "";
 let confirmingHistoryId: string | null = null;
 let assistantEl: HTMLElement | null = null;
 
@@ -364,9 +366,20 @@ function buildDom(): void {
   historyClose.textContent = "关闭";
   historyClose.addEventListener("click", () => toggleHistory(false));
   historyHead.append(historyTitle, historyClose);
+  historySearch = document.createElement("input");
+  historySearch.type = "search";
+  historySearch.className = "history-search";
+  historySearch.placeholder = "搜索标题、网址或对话内容";
+  historySearch.setAttribute("aria-label", "搜索历史会话");
+  historySearch.autocomplete = "off";
+  historySearch.addEventListener("input", () => {
+    historyQuery = historySearch.value;
+    confirmingHistoryId = null;
+    renderHistory();
+  });
   historyList = document.createElement("div");
   historyList.className = "history-list";
-  historyPanel.append(historyHead, historyList);
+  historyPanel.append(historyHead, historySearch, historyList);
   chatView.appendChild(historyPanel);
 
   msgList = document.createElement("div");
@@ -952,6 +965,10 @@ function historyPreview(item: Session): string {
 
 function toggleHistory(open = !historyOpen): void {
   if (streaming) return;
+  if (open && !historyOpen) {
+    historyQuery = "";
+    historySearch.value = "";
+  }
   historyOpen = open;
   confirmingHistoryId = null;
   historyPanel.hidden = !historyOpen;
@@ -959,15 +976,26 @@ function toggleHistory(open = !historyOpen): void {
   if (historyOpen) renderHistory();
 }
 
+/** Title, URL, or any message body; case-insensitive substring. */
+function historyMatches(item: Session, needle: string): boolean {
+  if ((item.pageTitle ?? "").toLocaleLowerCase().includes(needle)) return true;
+  if (item.pageUrl.toLocaleLowerCase().includes(needle)) return true;
+  return item.messages.some((message) =>
+    message.content.toLocaleLowerCase().includes(needle),
+  );
+}
+
 function renderHistory(): void {
   historyList.replaceChildren();
-  const items = sessions
-    .filter((item) => item.messages.length > 0)
+  const saved = sessions.filter((item) => item.messages.length > 0);
+  const needle = historyQuery.trim().toLocaleLowerCase();
+  const items = saved
+    .filter((item) => !needle || historyMatches(item, needle))
     .sort((a, b) => sessionLastTs(b) - sessionLastTs(a));
   if (items.length === 0) {
     const empty = document.createElement("p");
     empty.className = "history-empty";
-    empty.textContent = "还没有历史会话";
+    empty.textContent = saved.length === 0 ? "还没有历史会话" : "没有匹配的会话";
     historyList.appendChild(empty);
     return;
   }

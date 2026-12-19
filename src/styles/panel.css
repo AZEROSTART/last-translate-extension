@@ -151,6 +151,23 @@ body {
   gap: 4px;
 }
 
+.history-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: var(--ilmt-input);
+  color: var(--ilmt-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.history-search::placeholder {
+  color: var(--ilmt-muted);
+}
+
 .history-empty {
   margin: 0;
   padding: 8px 2px;
