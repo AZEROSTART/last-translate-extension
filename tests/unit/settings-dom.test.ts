@@ -886,11 +886,53 @@ describe("per-site rules", () => {
     await vi.waitFor(() => expect(note.hidden).toBe(false));
   });
 
-  it("hides the field entirely when there is no host and no saved rule", async () => {
+  it("adds a rule from a typed host or URL without visiting the site", async () => {
     await seed();
     await bootSettings(undefined);
 
-    expect((document.querySelector(".site-rules-field") as HTMLElement).hidden).toBe(true);
+    const field = document.querySelector<HTMLElement>(".site-rules-field")!;
+    expect(field.hidden).toBe(false);
+    const input = document.querySelector<HTMLInputElement>(".site-rule-add-input")!;
+    const mode = document.querySelector<HTMLSelectElement>(".site-rule-add-mode")!;
+    const button = document.querySelector<HTMLButtonElement>(".site-rule-add-button")!;
+    const status = document.querySelector<HTMLElement>(".site-rule-add-status")!;
+
+    button.click();
+    await vi.waitFor(() => expect(status.textContent).toBe("请输入域名"));
+
+    input.value = "not a host";
+    button.click();
+    await vi.waitFor(() =>
+      expect(status.textContent).toBe("域名格式不对，例如 example.com"),
+    );
+    expect(status.className).toContain("error");
+    expect((await getSettings()).siteRules).toEqual({});
+
+    input.value = "https://News.Example.com/path";
+    mode.value = "never";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(async () => {
+      expect((await getSettings()).siteRules).toEqual({ "news.example.com": "never" });
+    });
+    await vi.waitFor(() =>
+      expect(status.textContent).toBe("已添加 news.example.com：永不翻译"),
+    );
+    expect(status.className).toContain("success");
+    expect(input.value).toBe("");
+    const row = document.querySelector<HTMLElement>(".site-rule-row")!;
+    expect(row.dataset.host).toBe("news.example.com");
+    expect(row.querySelector(".site-rule-row-mode")?.textContent).toBe("永不");
+
+    input.value = "*.news.example.com";
+    mode.value = "auto";
+    button.click();
+    await vi.waitFor(async () => {
+      expect((await getSettings()).siteRules["news.example.com"]).toBe("auto");
+    });
+    await vi.waitFor(() =>
+      expect(status.textContent).toBe("已更新 news.example.com：自动翻译"),
+    );
+    expect(document.querySelectorAll(".site-rule-row")).toHaveLength(1);
   });
 });
 

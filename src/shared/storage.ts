@@ -106,6 +106,32 @@ export function normalizeSiteRules(value: unknown): Settings["siteRules"] {
   return rules;
 }
 
+/**
+ * Read a site-rule host from what a user types: a bare host, a full URL with
+ * scheme/path/port, or a `*.example.com` wildcard. Returns the lowercase host,
+ * or null when the input cannot name a site.
+ */
+export function parseSiteRuleHost(raw: string): string | null {
+  let input = raw.trim().toLowerCase();
+  if (!input) return null;
+  if (!input.includes("://")) input = `https://${input}`;
+  try {
+    input = new URL(input).hostname;
+  } catch {
+    return null;
+  }
+  input = input.replace(/^\*\./, "").replace(/\.+$/, "");
+  if (!input || input.length > 253) return null;
+  if (
+    !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(
+      input,
+    )
+  ) {
+    return null;
+  }
+  return input;
+}
+
 export interface SiteRuleMatch {
   /** The stored host that matched (exact host or a parent domain). */
   host: string;

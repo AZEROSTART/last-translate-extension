@@ -814,6 +814,41 @@
   font-size: 11.5px;
 }
 
+.site-rule-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ilmt-border-soft);
+}
+
+.site-rule-add-input {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.site-rule-add-mode {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.site-rule-add-status {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--ilmt-muted);
+}
+
+.site-rule-add-status.success {
+  color: var(--ilmt-accent);
+}
+
+.site-rule-add-status.error {
+  color: var(--ilmt-danger, #c0392b);
+}
+
 .site-rule-remove {
   flex: 0 0 auto;
   border: 0;

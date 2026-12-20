@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { DEFAULT_SETTINGS, getSettings, saveSettings, upsertProvider, removeProvider, getActiveProvider, resetPreferencesToDefaults, resolveSiteRule } from "../../src/shared/storage";
+import { DEFAULT_SETTINGS, getSettings, parseSiteRuleHost, saveSettings, upsertProvider, removeProvider, getActiveProvider, resetPreferencesToDefaults, resolveSiteRule } from "../../src/shared/storage";
 
 beforeEach(() => chrome.storage.local.clear());
 
@@ -38,6 +38,24 @@ describe("settings storage", () => {
     expect(resolveSiteRule(rules, "a.b.com")).toBeNull();
     expect(resolveSiteRule(rules, "")).toBeNull();
     expect(resolveSiteRule({ "WWW.Example.Test.": "auto" as const }, "www.example.test")).toBeNull();
+  });
+
+  it("reads a rule host from a bare host, a URL, or a wildcard", () => {
+    expect(parseSiteRuleHost("Example.COM")).toBe("example.com");
+    expect(parseSiteRuleHost("  news.example.com  ")).toBe("news.example.com");
+    expect(parseSiteRuleHost("*.example.com")).toBe("example.com");
+    expect(parseSiteRuleHost("https://News.Example.com:8443/path?q=1")).toBe(
+      "news.example.com",
+    );
+    expect(parseSiteRuleHost("example.com/path")).toBe("example.com");
+    expect(parseSiteRuleHost("example.com.")).toBe("example.com");
+    expect(parseSiteRuleHost("localhost")).toBe("localhost");
+    expect(parseSiteRuleHost("")).toBeNull();
+    expect(parseSiteRuleHost("   ")).toBeNull();
+    expect(parseSiteRuleHost("not a host")).toBeNull();
+    expect(parseSiteRuleHost("-bad.example.com")).toBeNull();
+    expect(parseSiteRuleHost("foo..bar")).toBeNull();
+    expect(parseSiteRuleHost("ftp://")).toBeNull();
   });
 
   it("normalizes site rule hosts to lowercase without trailing dots", async () => {

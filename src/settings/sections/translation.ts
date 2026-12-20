@@ -1,6 +1,6 @@
 import type { DomainPreset, Settings } from "../../shared/types";
 import { DOMAIN_PRESETS } from "../../shared/preferences";
-import { resolveSiteRule } from "../../shared/storage";
+import { parseSiteRuleHost, resolveSiteRule } from "../../shared/storage";
 import {
   clampInt,
   el,
@@ -200,6 +200,61 @@ export function createTranslationSection(ctx: SettingsContext): SectionHandle {
   const siteRulesList = el("div", "site-rules-list");
   siteRulesField.appendChild(siteRulesList);
 
+  // Rules can be added without visiting the site, which is the only way to set
+  // a parent domain (e.g. example.com) before its subdomains are opened.
+  const addRow = el("div", "site-rule-add");
+  const addInput = el("input", "site-rule-add-input");
+  addInput.type = "text";
+  addInput.placeholder = "添加域名，如 example.com";
+  addInput.setAttribute("aria-label", "添加站点规则域名");
+  addInput.autocomplete = "off";
+  const addMode = el("select", "site-rule-add-mode");
+  addMode.setAttribute("aria-label", "新站点规则");
+  for (const [value, label] of [
+    ["auto", "自动翻译"],
+    ["never", "永不翻译"],
+  ] as const) {
+    const option = el("option");
+    option.value = value;
+    option.textContent = label;
+    addMode.appendChild(option);
+  }
+  const addButton = makeButton("添加", "site-rule-add-button");
+  const addStatus = el("span", "site-rule-add-status");
+  addStatus.setAttribute("role", "status");
+  addRow.append(addInput, addMode, addButton);
+  siteRulesField.append(addRow, addStatus);
+
+  async function addSiteRule(): Promise<void> {
+    const host = parseSiteRuleHost(addInput.value);
+    if (!host) {
+      const typed = addInput.value.trim();
+      addStatus.textContent = typed ? "域名格式不对，例如 example.com" : "请输入域名";
+      addStatus.className = "site-rule-add-status error";
+      return;
+    }
+    const current = ctx.getSettings();
+    const rule = addMode.value === "never" ? "never" : "auto";
+    try {
+      await ctx.savePatch({ siteRules: { ...current.siteRules, [host]: rule } });
+      addInput.value = "";
+      addStatus.textContent = `${current.siteRules[host] ? "已更新" : "已添加"} ${host}：${
+        rule === "auto" ? "自动翻译" : "永不翻译"
+      }`;
+      addStatus.className = "site-rule-add-status success";
+    } catch {
+      addStatus.textContent = "保存失败 · 再试一次";
+      addStatus.className = "site-rule-add-status error";
+    }
+  }
+
+  addButton.addEventListener("click", () => void addSiteRule());
+  addInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void addSiteRule();
+  });
+
   function renderSiteRules(next: Settings): void {
     const hosts = Object.keys(next.siteRules).sort((a, b) => a.localeCompare(b));
     siteRulesList.replaceChildren();
@@ -227,8 +282,6 @@ export function createTranslationSection(ctx: SettingsContext): SectionHandle {
       );
       siteRulesList.appendChild(row);
     }
-    siteRulesField.hidden =
-      !currentHost && Object.keys(next.siteRules).length === 0;
     renderInherited(next);
   }
 
