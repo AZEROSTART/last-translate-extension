@@ -368,6 +368,79 @@ describe("language filter", () => {
   });
 });
 
+describe("source site filter", () => {
+  it("matches words by any context hostname and ignores non-http URLs", () => {
+    const words = [
+      word(1, {
+        id: "en:a",
+        contexts: [{ sentence: "a", pageUrl: "https://news.example.test/a", at: NOW }],
+      }),
+      word(2, {
+        id: "en:b",
+        contexts: [
+          { sentence: "b", pageUrl: "https://blog.other.test/b", at: NOW },
+          { sentence: "b2", pageUrl: "https://news.example.test/c", at: NOW },
+        ],
+      }),
+      word(3, {
+        id: "en:c",
+        contexts: [{ sentence: "c", pageUrl: "javascript:alert(1)", at: NOW }],
+      }),
+    ];
+    const ids = (source: string) =>
+      filterLibraryWords(words, { filter: "all", query: "", source, now: NOW }).map(
+        (item) => item.id,
+      );
+    expect(ids("news.example.test")).toEqual(["en:a", "en:b"]);
+    expect(ids("blog.other.test")).toEqual(["en:b"]);
+    expect(ids("all")).toEqual(["en:a", "en:b", "en:c"]);
+    expect(ids("")).toEqual([]);
+  });
+
+  it("lists source hosts in the toolbar and narrows the list, exports, and copy control", async () => {
+    const words = [
+      word(1, {
+        id: "en:a",
+        surface: "alpha",
+        contexts: [{ sentence: "a", pageUrl: "https://news.example.test/a", at: NOW }],
+      }),
+      word(2, {
+        id: "en:b",
+        surface: "beta",
+        contexts: [{ sentence: "b", pageUrl: "https://blog.other.test/b", at: NOW }],
+      }),
+    ];
+    const { root, view } = mountLibrary(words);
+    await view.refresh();
+    await openLibrary(root);
+    const select = root.querySelector<HTMLSelectElement>(".ilmt-library-source")!;
+    expect([...select.options].map((option) => option.value)).toEqual([
+      "all",
+      "blog.other.test",
+      "news.example.test",
+    ]);
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:a", "en:b"]);
+
+    select.value = "news.example.test";
+    select.dispatchEvent(new Event("change"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:a"]);
+    expect(
+      root.querySelector<HTMLButtonElement>('.ilmt-library-export[data-format="csv"]')?.textContent,
+    ).toBe("导出 CSV（1）");
+    expect(root.querySelector<HTMLButtonElement>(".ilmt-library-copy")?.textContent).toBe(
+      "复制词表（1）",
+    );
+
+    select.value = "all";
+    select.dispatchEvent(new Event("change"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:a", "en:b"]);
+    expect(root.querySelector<HTMLButtonElement>(".ilmt-library-copy")?.textContent).toBe(
+      "复制词表",
+    );
+    view.destroy();
+  });
+});
+
 describe("sorting", () => {
   it("orders by newest, alphabet, earliest due, and review count", () => {
     const words = [

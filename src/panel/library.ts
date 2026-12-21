@@ -33,6 +33,8 @@ export interface LibraryQuery {
   sort?: LibrarySort;
   /** Term language code, or "all". */
   lang?: string;
+  /** Source page hostname, or "all". */
+  source?: string;
   /** Clock used by the "due" filter; defaults to Date.now(). */
   now?: number;
 }
@@ -53,9 +55,10 @@ export function libraryCopyText(
 /** Filtered, sorted with a stable id tie-break. Default order is newest first. */
 export function filterLibraryWords(
   words: readonly LearningWord[],
-  { filter, query, sort = "newest", lang = "all", now = Date.now() }: LibraryQuery,
+  { filter, query, sort = "newest", lang = "all", source = "all", now = Date.now() }: LibraryQuery,
 ): LearningWord[] {
   const needle = query.trim().toLocaleLowerCase();
+  const sourceHost = source.trim().toLocaleLowerCase();
   const filtered = words
     .filter((word) => {
       if (filter === "all") return true;
@@ -63,6 +66,12 @@ export function filterLibraryWords(
       return word.status === filter;
     })
     .filter((word) => lang === "all" || word.termLang === lang)
+    .filter(
+      (word) =>
+        sourceHost === "all" ||
+        (sourceHost.length > 0 &&
+          word.contexts.some((context) => urlHostname(context.pageUrl) === sourceHost)),
+    )
     .filter(
       (word) =>
         !needle ||
@@ -188,6 +197,12 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   allOption.value = "all";
   langSelect.appendChild(allOption);
   langSelect.value = "all";
+  const sourceSelect = node("select", "ilmt-library-source");
+  sourceSelect.setAttribute("aria-label", "按来源站点筛选");
+  const allSources = node("option", "", "全部来源");
+  allSources.value = "all";
+  sourceSelect.appendChild(allSources);
+  sourceSelect.value = "all";
   const exports = node("div", "ilmt-library-exports");
   const importInput = node("input", "ilmt-library-import-input");
   importInput.type = "file";
@@ -213,6 +228,8 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   let sortOrder: LibrarySort = "newest";
   let langFilter = "all";
   let langOptionsKey: string | null = null;
+  let sourceFilter = "all";
+  let sourceOptionsKey: string | null = null;
   let editingId: string | null = null;
   let confirmingId: string | null = null;
   let errorId: string | null = null;
@@ -250,6 +267,10 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   });
   langSelect.addEventListener("change", () => {
     langFilter = langSelect.value;
+    renderList();
+  });
+  sourceSelect.addEventListener("change", () => {
+    sourceFilter = sourceSelect.value;
     renderList();
   });
 
@@ -306,13 +327,18 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       query,
       sort: sortOrder,
       lang: langFilter,
+      source: sourceFilter,
       now: options.now(),
     });
   }
 
   /** Say on the button itself when an export covers only the filtered view. */
   function renderExportState(count: number): void {
-    const narrowed = filter !== "all" || langFilter !== "all" || query.trim() !== "";
+    const narrowed =
+      filter !== "all" ||
+      langFilter !== "all" ||
+      sourceFilter !== "all" ||
+      query.trim() !== "";
     for (const button of exportButtons) {
       const format = (button.dataset.format ?? "").toUpperCase();
       button.disabled = !all || count === 0;
@@ -335,7 +361,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     void runImport(file);
   });
   exports.append(importButton, importInput);
-  toolbar.append(filters, search, sort, langSelect, exports);
+  toolbar.append(filters, search, sort, langSelect, sourceSelect, exports);
   element.append(toolbar, copyStatus, importStatus, stats, goalBox, undoBar, list);
 
   function renderUndo(): void {
@@ -733,9 +759,39 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     langSelect.value = langFilter;
   }
 
+  /** Hosts that saved words came from, so one site's words can be isolated. */
+  function renderSourceOptions(): void {
+    if (!all) return;
+    const hosts = [
+      ...new Set(
+        all.words.flatMap((word) =>
+          word.contexts.map((context) => urlHostname(context.pageUrl)),
+        ),
+      ),
+    ]
+      .filter((host) => host.length > 0)
+      .sort((a, b) => a.localeCompare(b));
+    const key = hosts.join("\u0000");
+    if (key !== sourceOptionsKey) {
+      sourceOptionsKey = key;
+      sourceSelect.replaceChildren();
+      const allOption = node("option", "", "全部来源");
+      allOption.value = "all";
+      sourceSelect.appendChild(allOption);
+      for (const host of hosts) {
+        const option = node("option", "", host);
+        option.value = host;
+        sourceSelect.appendChild(option);
+      }
+    }
+    if (sourceFilter !== "all" && !hosts.includes(sourceFilter)) sourceFilter = "all";
+    sourceSelect.value = sourceFilter;
+  }
+
   function renderList(): void {
     renderStats();
     renderLangOptions();
+    renderSourceOptions();
     list.replaceChildren();
     if (!all) {
       renderExportState(0);
