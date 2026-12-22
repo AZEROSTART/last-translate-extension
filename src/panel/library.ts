@@ -197,7 +197,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   allOption.value = "all";
   langSelect.appendChild(allOption);
   langSelect.value = "all";
-  const sourceSelect = node("select", "ilmt-library-source");
+  const sourceSelect = node("select", "ilmt-library-source-filter");
   sourceSelect.setAttribute("aria-label", "按来源站点筛选");
   const allSources = node("option", "", "全部来源");
   allSources.value = "all";

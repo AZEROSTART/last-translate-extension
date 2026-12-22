@@ -413,7 +413,11 @@ describe("source site filter", () => {
     const { root, view } = mountLibrary(words);
     await view.refresh();
     await openLibrary(root);
-    const select = root.querySelector<HTMLSelectElement>(".ilmt-library-source")!;
+    const select = root.querySelector<HTMLSelectElement>(".ilmt-library-source-filter")!;
+    expect(root.querySelector(".ilmt-library-toolbar select.ilmt-library-source-filter")).toBe(
+      select,
+    );
+    expect(root.querySelector(".ilmt-library-item .ilmt-library-source")?.tagName).toBe("DIV");
     expect([...select.options].map((option) => option.value)).toEqual([
       "all",
       "blog.other.test",
