@@ -214,6 +214,23 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const copyStatus = node("p", "ilmt-library-copy-status");
   copyStatus.setAttribute("role", "status");
   copyStatus.hidden = true;
+  const selectionBar = node("div", "ilmt-library-selection");
+  selectionBar.setAttribute("role", "region");
+  selectionBar.setAttribute("aria-label", "批量操作");
+  selectionBar.hidden = true;
+  const selectionCount = node("span", "ilmt-library-selection-count");
+  const selectVisible = node("button", "ilmt-library-select-visible", "全选当前");
+  selectVisible.type = "button";
+  const bulkDelete = node("button", "ilmt-library-bulk-delete", "删除所选");
+  bulkDelete.type = "button";
+  const bulkClear = node("button", "ilmt-library-bulk-clear", "取消选择");
+  bulkClear.type = "button";
+  const bulkErrorEl = node("span", "ilmt-library-bulk-error");
+  bulkErrorEl.setAttribute("role", "alert");
+  selectionBar.append(selectionCount, selectVisible, bulkDelete, bulkClear, bulkErrorEl);
+  selectVisible.addEventListener("click", () => selectAllVisible());
+  bulkDelete.addEventListener("click", () => void removeSelected());
+  bulkClear.addEventListener("click", () => clearSelection());
   const stats = node("div", "ilmt-library-stats");
   const goalBox = node("div", "ilmt-library-goal");
   goalBox.hidden = true;
@@ -235,8 +252,10 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   let errorId: string | null = null;
   let errorText = "";
   let mutatingId: string | null = null;
-  let deletedWord: LearningWord | null = null;
+  let deletedWords: LearningWord[] = [];
   let undoError = "";
+  const selectedIds = new Set<string>();
+  let bulkError = "";
 
   const filterButtons: HTMLButtonElement[] = [];
   for (const [value, label] of FILTERS) {
@@ -362,18 +381,22 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   });
   exports.append(importButton, importInput);
   toolbar.append(filters, search, sort, langSelect, sourceSelect, exports);
-  element.append(toolbar, copyStatus, importStatus, stats, goalBox, undoBar, list);
+  element.append(toolbar, selectionBar, copyStatus, importStatus, stats, goalBox, undoBar, list);
 
   function renderUndo(): void {
     undoBar.replaceChildren();
-    if (!deletedWord) {
+    if (deletedWords.length === 0) {
       undoBar.hidden = true;
       return;
     }
     undoBar.hidden = false;
     const busy = mutatingId !== null;
     const row = node("div", "ilmt-library-undo-row");
-    row.appendChild(node("span", "ilmt-library-undo-text", `已删除「${deletedWord.surface}」`));
+    const label =
+      deletedWords.length === 1
+        ? `已删除「${deletedWords[0].surface}」`
+        : `已删除 ${deletedWords.length} 个词`;
+    row.appendChild(node("span", "ilmt-library-undo-text", label));
     const undo = node("button", "ilmt-library-undo-delete", "撤销");
     undo.type = "button";
     undo.disabled = busy;
@@ -388,20 +411,97 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   }
 
   async function undoDelete(): Promise<void> {
-    const word = deletedWord;
-    if (!word || mutatingId) return;
-    mutatingId = word.id;
+    if (deletedWords.length === 0 || mutatingId) return;
+    mutatingId = "__undo__";
     undoError = "";
     renderUndo();
-    const next = await options.restoreWord(word);
+    const pending: LearningWord[] = [];
+    let failed = false;
+    for (const word of deletedWords) {
+      if (failed) {
+        pending.push(word);
+        continue;
+      }
+      const next = await options.restoreWord(word);
+      if (!next) {
+        failed = true;
+        pending.push(word);
+        continue;
+      }
+      all = next;
+    }
     mutatingId = null;
-    if (!next) {
-      undoError = "撤销失败 · 再试一次";
-      renderUndo();
+    deletedWords = pending;
+    if (failed) undoError = "撤销失败 · 再试一次";
+    renderUndo();
+    renderList();
+  }
+
+  /** The bar appears with the first checkbox and follows the visible set. */
+  function updateSelectionBar(): void {
+    const count = selectedIds.size;
+    selectionBar.hidden = count === 0;
+    selectionCount.textContent = `已选 ${count} 个`;
+    const visible = visibleWords();
+    const allVisible = visible.length > 0 && visible.every((word) => selectedIds.has(word.id));
+    const busy = mutatingId !== null;
+    selectVisible.disabled = visible.length === 0 || busy;
+    selectVisible.textContent = allVisible
+      ? `已全选当前 ${visible.length} 个`
+      : `全选当前 ${visible.length} 个`;
+    bulkDelete.disabled = count === 0 || busy;
+    bulkDelete.textContent = count > 1 ? `删除所选（${count}）` : "删除所选";
+    bulkClear.disabled = count === 0 || busy;
+    bulkErrorEl.textContent = bulkError;
+  }
+
+  function selectAllVisible(): void {
+    if (mutatingId) return;
+    for (const word of visibleWords()) selectedIds.add(word.id);
+    bulkError = "";
+    renderList();
+  }
+
+  function clearSelection(): void {
+    if (mutatingId) return;
+    selectedIds.clear();
+    bulkError = "";
+    renderList();
+  }
+
+  /** Delete every selected word one by one; the undo bar restores the batch. */
+  async function removeSelected(): Promise<void> {
+    if (mutatingId || !all || selectedIds.size === 0) return;
+    const words = all.words.filter((word) => selectedIds.has(word.id));
+    if (words.length === 0) {
+      selectedIds.clear();
+      renderList();
       return;
     }
-    all = next;
-    deletedWord = null;
+    mutatingId = "__bulk__";
+    clearError();
+    bulkError = "";
+    renderList();
+    const removed: LearningWord[] = [];
+    let failed = false;
+    for (const word of words) {
+      const next = await options.deleteWord(word.id);
+      if (!next) {
+        failed = true;
+        break;
+      }
+      all = next;
+      removed.push(word);
+      selectedIds.delete(word.id);
+    }
+    mutatingId = null;
+    if (failed) bulkError = "有词没删掉 · 再试一次";
+    if (removed.length > 0) {
+      deletedWords = removed;
+      undoError = "";
+      confirmingId = null;
+      if (editingId && removed.some((word) => word.id === editingId)) editingId = null;
+    }
     renderUndo();
     renderList();
   }
@@ -564,7 +664,8 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     all = next;
     confirmingId = null;
     editingId = null;
-    deletedWord = word;
+    deletedWords = [word];
+    selectedIds.delete(word.id);
     undoError = "";
     renderUndo();
     renderList();
@@ -696,8 +797,23 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   function renderItem(word: LearningWord): HTMLElement {
     const item = node("div", "ilmt-library-item");
     item.dataset.wordId = word.id;
+    if (selectedIds.has(word.id)) item.classList.add("is-selected");
 
     const head = node("div", "ilmt-library-head");
+    const selectLabel = node("label", "ilmt-library-select");
+    const select = node("input", "ilmt-library-select-input");
+    select.type = "checkbox";
+    select.checked = selectedIds.has(word.id);
+    select.setAttribute("aria-label", `选择 ${word.surface}`);
+    select.disabled = mutatingId !== null;
+    select.addEventListener("change", () => {
+      if (select.checked) selectedIds.add(word.id);
+      else selectedIds.delete(word.id);
+      item.classList.toggle("is-selected", select.checked);
+      updateSelectionBar();
+    });
+    selectLabel.appendChild(select);
+    head.appendChild(selectLabel);
     head.appendChild(node("span", "ilmt-library-word", word.surface));
     if (word.pos) head.appendChild(node("span", "ilmt-library-pos", word.pos));
     head.appendChild(node("span", "ilmt-library-status", statusLabel(word, options.now())));
@@ -794,11 +910,17 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     renderSourceOptions();
     list.replaceChildren();
     if (!all) {
+      selectedIds.clear();
       renderExportState(0);
+      updateSelectionBar();
       return;
+    }
+    for (const id of [...selectedIds]) {
+      if (!all.words.some((word) => word.id === id)) selectedIds.delete(id);
     }
     const words = visibleWords();
     renderExportState(words.length);
+    updateSelectionBar();
     if (words.length === 0) {
       list.appendChild(node("p", "ilmt-library-empty", "没有匹配的词"));
       return;
@@ -810,6 +932,9 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     element,
     sync(state: LearningState): void {
       all = state;
+      for (const id of [...selectedIds]) {
+        if (!state.words.some((word) => word.id === id)) selectedIds.delete(id);
+      }
       if (editingId && !state.words.some((word) => word.id === editingId)) editingId = null;
       if (confirmingId && !state.words.some((word) => word.id === confirmingId)) {
         confirmingId = null;
@@ -825,7 +950,9 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       editingId = null;
       confirmingId = null;
       mutatingId = null;
-      deletedWord = null;
+      deletedWords = [];
+      selectedIds.clear();
+      bulkError = "";
       undoError = "";
       clearError();
       renderUndo();

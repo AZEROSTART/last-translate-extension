@@ -1309,6 +1309,57 @@ button:focus-visible {
   color: var(--ilmt-accent);
 }
 
+.ilmt-library-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 8px;
+  background: var(--ilmt-input);
+  font-size: 12px;
+}
+
+.ilmt-library-selection[hidden] {
+  display: none;
+}
+
+.ilmt-library-selection-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ilmt-text);
+}
+
+.ilmt-library-select-visible,
+.ilmt-library-bulk-delete,
+.ilmt-library-bulk-clear {
+  appearance: none;
+  border: 0;
+  padding: 0 2px;
+  background: none;
+  color: var(--ilmt-accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ilmt-library-bulk-delete {
+  color: var(--ilmt-danger, #c0392b);
+}
+
+.ilmt-library-select-visible:disabled,
+.ilmt-library-bulk-delete:disabled,
+.ilmt-library-bulk-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ilmt-library-bulk-error {
+  font-size: 11px;
+  color: var(--ilmt-danger, #c0392b);
+}
+
 .ilmt-library-undo {
   display: flex;
   flex-direction: column;
@@ -1493,11 +1544,30 @@ button:focus-visible {
   background: var(--ilmt-glass);
 }
 
+.ilmt-library-item.is-selected {
+  border-color: var(--ilmt-accent);
+}
+
 .ilmt-library-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px;
+}
+
+.ilmt-library-select {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  cursor: pointer;
+}
+
+.ilmt-library-select-input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--ilmt-accent);
+  cursor: pointer;
 }
 
 .ilmt-library-word {

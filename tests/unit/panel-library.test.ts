@@ -647,6 +647,116 @@ describe("reset and delete", () => {
     expect((root.querySelector<HTMLElement>(".ilmt-library-undo") as HTMLElement).hidden).toBe(true);
     view.destroy();
   });
+
+  it("selects rows one by one, selects only the visible view, and clears the selection", async () => {
+    const { root, view } = mountLibrary([
+      word(1, { contexts: [{ sentence: "a", pageUrl: "https://a.example/1", at: NOW }] }),
+      word(2, { contexts: [{ sentence: "b", pageUrl: "https://b.example/1", at: NOW }] }),
+    ]);
+    await view.refresh();
+    await openLibrary(root);
+
+    const bar = () => root.querySelector<HTMLElement>(".ilmt-library-selection")!;
+    expect(bar().hidden).toBe(true);
+
+    rows(root)[0].querySelector<HTMLInputElement>(".ilmt-library-select-input")!.click();
+    expect(bar().hidden).toBe(false);
+    expect(root.querySelector(".ilmt-library-selection-count")?.textContent).toBe("已选 1 个");
+    expect(root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-delete")?.textContent).toBe(
+      "删除所选",
+    );
+    expect(rows(root)[0].classList.contains("is-selected")).toBe(true);
+
+    // Select all only marks what the current source filter shows.
+    const source = root.querySelector<HTMLSelectElement>(".ilmt-library-source-filter")!;
+    source.value = "a.example";
+    source.dispatchEvent(new Event("change"));
+    root.querySelector<HTMLButtonElement>(".ilmt-library-select-visible")!.click();
+    expect(root.querySelector(".ilmt-library-selection-count")?.textContent).toBe("已选 1 个");
+    expect(
+      rows(root)
+        .filter((row) => row.querySelector<HTMLInputElement>(".ilmt-library-select-input")!.checked)
+        .map((row) => row.dataset.wordId),
+    ).toEqual(["en:word1"]);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-clear")!.click();
+    expect(bar().hidden).toBe(true);
+    expect(root.querySelector<HTMLInputElement>(".ilmt-library-select-input")!.checked).toBe(false);
+    view.destroy();
+  });
+
+  it("deletes the selected rows in one batch and restores them all from undo", async () => {
+    const { root, view, deleteWord, restoreWord, store } = mountLibrary([
+      word(1),
+      word(2),
+      word(3),
+    ]);
+    await view.refresh();
+    await openLibrary(root);
+
+    rows(root)[0].querySelector<HTMLInputElement>(".ilmt-library-select-input")!.click();
+    rows(root)[2].querySelector<HTMLInputElement>(".ilmt-library-select-input")!.click();
+    expect(root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-delete")?.textContent).toBe(
+      "删除所选（2）",
+    );
+    root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-delete")!.click();
+
+    await vi.waitFor(() => expect(store().words.map((item) => item.id)).toEqual(["en:word2"]));
+    expect(deleteWord).toHaveBeenCalledTimes(2);
+    expect(root.querySelector(".ilmt-library-undo-text")?.textContent).toBe("已删除 2 个词");
+    expect(root.querySelector<HTMLElement>(".ilmt-library-selection")!.hidden).toBe(true);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-undo-delete")!.click();
+    await vi.waitFor(() => expect(store().words).toHaveLength(3));
+    expect(restoreWord).toHaveBeenCalledTimes(2);
+    expect(root.querySelector<HTMLElement>(".ilmt-library-undo")!.hidden).toBe(true);
+    expect(rows(root)).toHaveLength(3);
+    view.destroy();
+  });
+
+  it("keeps the remaining selection when a bulk delete stops on an error", async () => {
+    const { root, view, deleteWord, store } = mountLibrary([word(1), word(2), word(3)]);
+    await view.refresh();
+    await openLibrary(root);
+    deleteWord.mockResolvedValueOnce({ ok: false as const });
+
+    const name = (index: number) => `选择 word${index}`;
+    for (const index of [1, 2, 3]) {
+      rows(root)
+        .find((row) => row.dataset.wordId === `en:word${index}`)!
+        .querySelector<HTMLInputElement>(`input[aria-label="${name(index)}"]`)!
+        .click();
+    }
+    root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-delete")!.click();
+
+    await vi.waitFor(() =>
+      expect(root.querySelector(".ilmt-library-bulk-error")?.textContent).toBe(
+        "有词没删掉 · 再试一次",
+      ),
+    );
+    // The state did not change for the first row, so every selection stays.
+    expect(store().words).toHaveLength(3);
+    expect(root.querySelector(".ilmt-library-selection-count")?.textContent).toBe("已选 3 个");
+    view.destroy();
+  });
+
+  it("drops a pending selection when the user leaves and reopens the library", async () => {
+    const { root, view } = mountLibrary([word(1), word(2)]);
+    await view.refresh();
+    await openLibrary(root);
+
+    root.querySelector<HTMLInputElement>(".ilmt-library-select-input")!.click();
+    expect(root.querySelector<HTMLElement>(".ilmt-library-selection")!.hidden).toBe(false);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-review-library-toggle")!.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector(".ilmt-review-library-toggle")?.textContent).toBe("管理词库"),
+    );
+    root.querySelector<HTMLButtonElement>(".ilmt-review-library-toggle")!.click();
+    expect(root.querySelector<HTMLElement>(".ilmt-library-selection")!.hidden).toBe(true);
+    expect(root.querySelector(".ilmt-library-selection-count")?.textContent).toBe("已选 0 个");
+    view.destroy();
+  });
 });
 
 describe("local export", () => {
