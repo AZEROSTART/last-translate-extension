@@ -257,17 +257,19 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const selectedIds = new Set<string>();
   let bulkError = "";
 
+  function selectFilter(value: LibraryFilter): void {
+    filter = value;
+    renderToolbarState();
+    renderList();
+  }
+
   const filterButtons: HTMLButtonElement[] = [];
   for (const [value, label] of FILTERS) {
     const button = node("button", "ilmt-library-filter", label);
     button.type = "button";
     button.dataset.filter = value;
     button.setAttribute("aria-pressed", String(value === filter));
-    button.addEventListener("click", () => {
-      filter = value;
-      renderToolbarState();
-      renderList();
-    });
+    button.addEventListener("click", () => selectFilter(value));
     filterButtons.push(button);
     filters.appendChild(button);
   }
@@ -536,11 +538,32 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     const metrics: Array<[string, string, string]> = [
       ["total", "收录", String(summary.total)],
       ["mastered", "已毕业", String(summary.mastered)],
+      ["due", "已到期", String(summary.due)],
       ["today", "今日复习", String(summary.reviewedToday)],
       ["streak", "连续天数", `${summary.streakDays} 天`],
       ["accuracy", "正确率", summary.accuracy === null ? "—" : `${summary.accuracy}%`],
     ];
     for (const [key, label, value] of metrics) {
+      if (key === "due") {
+        const card = node("button", "ilmt-library-stat is-action");
+        card.type = "button";
+        card.dataset.stat = key;
+        card.title = "只看已到期的词";
+        card.setAttribute("aria-label", `已到期 ${value} 个，只看已到期`);
+        if (filter === "due") {
+          card.classList.add("is-active");
+          card.setAttribute("aria-pressed", "true");
+        } else {
+          card.setAttribute("aria-pressed", "false");
+        }
+        card.addEventListener("click", () => selectFilter("due"));
+        card.append(
+          node("span", "ilmt-library-stat-value", value),
+          node("span", "ilmt-library-stat-label", label),
+        );
+        stats.appendChild(card);
+        continue;
+      }
       const card = node("div", "ilmt-library-stat");
       card.dataset.stat = key;
       card.append(

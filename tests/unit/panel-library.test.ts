@@ -1147,9 +1147,42 @@ describe("study stats strip", () => {
         ?.textContent ?? undefined;
     expect(value("total")).toBe("2");
     expect(value("mastered")).toBe("1");
+    expect(value("due")).toBe("1");
     expect(value("today")).toBe("3");
     expect(value("streak")).toBe("1 天");
     expect(value("accuracy")).toBe("50%");
+    view.destroy();
+  });
+
+  it("uses the due card to show only due words and marks it pressed", async () => {
+    const words = [
+      word(1, { dueAt: NOW - HOUR }),
+      word(2, { dueAt: NOW + DAY }),
+      word(3, { status: "mastered", dueAt: null }),
+    ];
+    const { root, view } = mountLibrary(words);
+    await view.refresh();
+    await openLibrary(root);
+
+    const card = root.querySelector<HTMLButtonElement>('.ilmt-library-stat[data-stat="due"]')!;
+    expect(card.tagName).toBe("BUTTON");
+    expect(card.textContent).toContain("已到期");
+    expect(card.getAttribute("aria-pressed")).toBe("false");
+
+    const dueCard = () =>
+      root.querySelector<HTMLButtonElement>('.ilmt-library-stat[data-stat="due"]')!;
+    card.click();
+    expect(dueCard().getAttribute("aria-pressed")).toBe("true");
+    expect(
+      root
+        .querySelector<HTMLButtonElement>('.ilmt-library-filter[data-filter="due"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:word1"]);
+
+    root.querySelector<HTMLButtonElement>('.ilmt-library-filter[data-filter="all"]')!.click();
+    expect(dueCard().getAttribute("aria-pressed")).toBe("false");
+    expect(rows(root)).toHaveLength(3);
     view.destroy();
   });
 });

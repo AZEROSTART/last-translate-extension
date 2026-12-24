@@ -1281,6 +1281,22 @@ button:focus-visible {
   background: var(--ilmt-input);
 }
 
+.ilmt-library-stat.is-action {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ilmt-library-stat.is-action:hover {
+  border-color: var(--ilmt-accent);
+}
+
+.ilmt-library-stat.is-action.is-active {
+  border-color: var(--ilmt-accent);
+  background: var(--ilmt-glass);
+}
+
 .ilmt-library-stat-value {
   font-size: 14px;
   font-weight: 600;
