@@ -1013,6 +1013,57 @@ describe("copy list", () => {
     const entry = word(1, { id: "en:bare", surface: "bare", glosses: [] });
     expect(libraryCopyText([entry])).toBe("bare");
   });
+
+  it("copies only the selected words, including ones a filter currently hides", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const { root, view } = mountLibrary([word(1), word(2), word(3)]);
+    await view.refresh();
+    await openLibrary(root);
+
+    const copy = root.querySelector<HTMLButtonElement>(".ilmt-library-copy-selected")!;
+    expect(copy.disabled).toBe(true);
+
+    const box = (index: number) =>
+      rows(root)
+        .find((row) => row.dataset.wordId === `en:word${index}`)!
+        .querySelector<HTMLInputElement>(".ilmt-library-select-input")!;
+    box(1).click();
+    box(3).click();
+    expect(copy.textContent).toBe("复制所选（2）");
+    copy.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-copy-status")?.textContent).toBe(
+        "已复制 2 个所选词（Tab 分隔）",
+      );
+    });
+    expect(writeText).toHaveBeenLastCalledWith("word1\t词1\nword3\t词3");
+
+    const search = root.querySelector<HTMLInputElement>(".ilmt-library-search")!;
+    search.value = "word2";
+    search.dispatchEvent(new Event("input"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:word2"]);
+    copy.click();
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(writeText).toHaveBeenLastCalledWith("word1\t词1\nword3\t词3");
+
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    copy.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".ilmt-library-copy-status")?.textContent).toBe(
+        "复制失败 · 请改用导出",
+      );
+    });
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-clear")!.click();
+    expect(copy.disabled).toBe(true);
+
+    delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+    view.destroy();
+  });
 });
 
 describe("keyboard and sources", () => {

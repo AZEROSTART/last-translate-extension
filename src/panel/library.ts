@@ -221,14 +221,24 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const selectionCount = node("span", "ilmt-library-selection-count");
   const selectVisible = node("button", "ilmt-library-select-visible", "全选当前");
   selectVisible.type = "button";
+  const copySelected = node("button", "ilmt-library-copy-selected", "复制所选");
+  copySelected.type = "button";
   const bulkDelete = node("button", "ilmt-library-bulk-delete", "删除所选");
   bulkDelete.type = "button";
   const bulkClear = node("button", "ilmt-library-bulk-clear", "取消选择");
   bulkClear.type = "button";
   const bulkErrorEl = node("span", "ilmt-library-bulk-error");
   bulkErrorEl.setAttribute("role", "alert");
-  selectionBar.append(selectionCount, selectVisible, bulkDelete, bulkClear, bulkErrorEl);
+  selectionBar.append(
+    selectionCount,
+    selectVisible,
+    copySelected,
+    bulkDelete,
+    bulkClear,
+    bulkErrorEl,
+  );
   selectVisible.addEventListener("click", () => selectAllVisible());
+  copySelected.addEventListener("click", () => void copySelectedWords());
   bulkDelete.addEventListener("click", () => void removeSelected());
   bulkClear.addEventListener("click", () => clearSelection());
   const stats = node("div", "ilmt-library-stats");
@@ -439,6 +449,34 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     renderList();
   }
 
+  /** Selected words in the library's current sort, including ones a filter hides. */
+  function selectedWords(): LearningWord[] {
+    if (!all) return [];
+    return filterLibraryWords(all.words, {
+      filter: "all",
+      query: "",
+      sort: sortOrder,
+      now: options.now(),
+    }).filter((word) => selectedIds.has(word.id));
+  }
+
+  async function copySelectedWords(): Promise<void> {
+    const words = selectedWords();
+    if (words.length === 0 || mutatingId) return;
+    const text = libraryCopyText(words, options.preferredLang());
+    try {
+      const clipboard = navigator.clipboard;
+      if (!clipboard || typeof clipboard.writeText !== "function") {
+        showCopyStatus("复制失败 · 请改用导出", false);
+        return;
+      }
+      await clipboard.writeText(text);
+      showCopyStatus(`已复制 ${words.length} 个所选词（Tab 分隔）`, true);
+    } catch {
+      showCopyStatus("复制失败 · 请改用导出", false);
+    }
+  }
+
   /** The bar appears with the first checkbox and follows the visible set. */
   function updateSelectionBar(): void {
     const count = selectedIds.size;
@@ -451,6 +489,8 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     selectVisible.textContent = allVisible
       ? `已全选当前 ${visible.length} 个`
       : `全选当前 ${visible.length} 个`;
+    copySelected.disabled = count === 0 || busy;
+    copySelected.textContent = count > 1 ? `复制所选（${count}）` : "复制所选";
     bulkDelete.disabled = count === 0 || busy;
     bulkDelete.textContent = count > 1 ? `删除所选（${count}）` : "删除所选";
     bulkClear.disabled = count === 0 || busy;

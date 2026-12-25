@@ -1348,6 +1348,7 @@ button:focus-visible {
 }
 
 .ilmt-library-select-visible,
+.ilmt-library-copy-selected,
 .ilmt-library-bulk-delete,
 .ilmt-library-bulk-clear {
   appearance: none;
@@ -1365,6 +1366,7 @@ button:focus-visible {
 }
 
 .ilmt-library-select-visible:disabled,
+.ilmt-library-copy-selected:disabled,
 .ilmt-library-bulk-delete:disabled,
 .ilmt-library-bulk-clear:disabled {
   opacity: 0.5;
