@@ -931,6 +931,65 @@ describe("local export", () => {
     URL.revokeObjectURL = originalRevoke;
     view.destroy();
   });
+
+  it("exports only the ticked words as CSV or JSON even when a filter hides them", async () => {
+    const download = vi.fn();
+    const { root, view } = mountLibrary(
+      [
+        word(1, { id: "en:alpha", surface: "alpha" }),
+        word(2, { id: "en:beta", surface: "beta" }),
+        word(3, { id: "ja:gamma", termLang: "ja", surface: "gamma" }),
+      ],
+      { download },
+    );
+    await view.refresh();
+    await openLibrary(root);
+
+    const csv = root.querySelector<HTMLButtonElement>(
+      '.ilmt-library-export-selected[data-format="csv"]',
+    )!;
+    const json = root.querySelector<HTMLButtonElement>(
+      '.ilmt-library-export-selected[data-format="json"]',
+    )!;
+    expect(csv.disabled).toBe(true);
+    expect(json.disabled).toBe(true);
+    expect(csv.textContent).toBe("导出所选 CSV");
+
+    const tick = (id: string) =>
+      rows(root)
+        .find((row) => row.dataset.wordId === id)!
+        .querySelector<HTMLInputElement>(".ilmt-library-select-input")!
+        .click();
+    tick("en:alpha");
+    tick("ja:gamma");
+    expect(csv.disabled).toBe(false);
+    expect(csv.textContent).toBe("导出所选 CSV（2）");
+    expect(csv.title).toBe("只导出当前勾选的 2 个词");
+
+    csv.click();
+    expect(download).toHaveBeenLastCalledWith("csv", [
+      expect.objectContaining({ id: "en:alpha" }),
+      expect.objectContaining({ id: "ja:gamma" }),
+    ]);
+
+    const search = root.querySelector<HTMLInputElement>(".ilmt-library-search")!;
+    search.value = "beta";
+    search.dispatchEvent(new Event("input"));
+    expect(rows(root).map((row) => row.dataset.wordId)).toEqual(["en:beta"]);
+    expect(json.textContent).toBe("导出所选 JSON（2）");
+    json.click();
+    expect(download).toHaveBeenLastCalledWith("json", [
+      expect.objectContaining({ id: "en:alpha" }),
+      expect.objectContaining({ id: "ja:gamma" }),
+    ]);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-clear")!.click();
+    expect(csv.disabled).toBe(true);
+    const calls = download.mock.calls.length;
+    csv.click();
+    expect(download).toHaveBeenCalledTimes(calls);
+    view.destroy();
+  });
 });
 
 describe("copy list", () => {

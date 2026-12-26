@@ -223,6 +223,23 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   selectVisible.type = "button";
   const copySelected = node("button", "ilmt-library-copy-selected", "复制所选");
   copySelected.type = "button";
+  const exportSelected = (["csv", "json"] as const).map((format) => {
+    const button = node(
+      "button",
+      "ilmt-library-export-selected",
+      `导出所选 ${format.toUpperCase()}`,
+    );
+    button.type = "button";
+    button.dataset.format = format;
+    button.disabled = true;
+    button.title = "只导出当前勾选的词";
+    button.addEventListener("click", () => {
+      const words = selectedWords();
+      if (words.length === 0 || mutatingId) return;
+      options.download(format, words);
+    });
+    return button;
+  });
   const bulkDelete = node("button", "ilmt-library-bulk-delete", "删除所选");
   bulkDelete.type = "button";
   const bulkClear = node("button", "ilmt-library-bulk-clear", "取消选择");
@@ -233,6 +250,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     selectionCount,
     selectVisible,
     copySelected,
+    ...exportSelected,
     bulkDelete,
     bulkClear,
     bulkErrorEl,
@@ -491,6 +509,12 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       : `全选当前 ${visible.length} 个`;
     copySelected.disabled = count === 0 || busy;
     copySelected.textContent = count > 1 ? `复制所选（${count}）` : "复制所选";
+    for (const button of exportSelected) {
+      const format = (button.dataset.format ?? "").toUpperCase();
+      button.disabled = count === 0 || busy;
+      button.textContent = count > 1 ? `导出所选 ${format}（${count}）` : `导出所选 ${format}`;
+      button.title = count > 0 ? `只导出当前勾选的 ${count} 个词` : "只导出当前勾选的词";
+    }
     bulkDelete.disabled = count === 0 || busy;
     bulkDelete.textContent = count > 1 ? `删除所选（${count}）` : "删除所选";
     bulkClear.disabled = count === 0 || busy;
