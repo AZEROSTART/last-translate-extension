@@ -757,6 +757,68 @@ describe("reset and delete", () => {
     expect(root.querySelector(".ilmt-library-selection-count")?.textContent).toBe("已选 0 个");
     view.destroy();
   });
+
+  it("resets only the mastered words in the selection back into review", async () => {
+    const { root, view, resetWord, store } = mountLibrary([
+      word(1, { status: "mastered", dueAt: null }),
+      word(2),
+      word(3, { status: "mastered", dueAt: null }),
+    ]);
+    await view.refresh();
+    await openLibrary(root);
+
+    const reset = root.querySelector<HTMLButtonElement>(".ilmt-library-reset-selected")!;
+    expect(reset.disabled).toBe(true);
+    expect(reset.textContent).toBe("重新复习所选");
+
+    for (const input of root.querySelectorAll<HTMLInputElement>(".ilmt-library-select-input")) {
+      input.click();
+    }
+    expect(reset.disabled).toBe(false);
+    expect(reset.textContent).toBe("重新复习所选（2）");
+    expect(reset.title).toBe("把所选里 2 个已毕业词放回复习");
+    reset.click();
+
+    await vi.waitFor(() =>
+      expect(root.querySelector(".ilmt-library-selection-status")?.textContent).toBe(
+        "已把 2 个已毕业词重新加入复习",
+      ),
+    );
+    expect(resetWord).toHaveBeenCalledTimes(2);
+    expect(resetWord.mock.calls.map(([message]) => message.id)).toEqual(["en:word1", "en:word3"]);
+    expect(store().words.map((item) => item.status)).toEqual(["learning", "learning", "learning"]);
+    // The learning word stays ticked; no mastered word is left to reset.
+    expect(root.querySelector(".ilmt-library-selection-count")?.textContent).toBe("已选 1 个");
+    expect(reset.disabled).toBe(true);
+
+    root.querySelector<HTMLButtonElement>(".ilmt-library-bulk-clear")!.click();
+    expect(root.querySelector<HTMLElement>(".ilmt-library-selection-status")!.hidden).toBe(true);
+    view.destroy();
+  });
+
+  it("reports a bulk reset failure and keeps the words ticked", async () => {
+    const { root, view, resetWord, store } = mountLibrary([
+      word(1, { status: "mastered", dueAt: null }),
+      word(2, { status: "mastered", dueAt: null }),
+    ]);
+    await view.refresh();
+    await openLibrary(root);
+    resetWord.mockResolvedValueOnce({ ok: false });
+    for (const input of root.querySelectorAll<HTMLInputElement>(".ilmt-library-select-input")) {
+      input.click();
+    }
+    root.querySelector<HTMLButtonElement>(".ilmt-library-reset-selected")!.click();
+
+    await vi.waitFor(() =>
+      expect(root.querySelector(".ilmt-library-bulk-error")?.textContent).toBe(
+        "有词没重置 · 再试一次",
+      ),
+    );
+    expect(store().words.every((item) => item.status === "mastered")).toBe(true);
+    expect(root.querySelector(".ilmt-library-selection-count")?.textContent).toBe("已选 2 个");
+    expect(root.querySelector<HTMLElement>(".ilmt-library-selection-status")!.hidden).toBe(true);
+    view.destroy();
+  });
 });
 
 describe("local export", () => {

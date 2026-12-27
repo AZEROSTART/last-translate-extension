@@ -221,6 +221,10 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   const selectionCount = node("span", "ilmt-library-selection-count");
   const selectVisible = node("button", "ilmt-library-select-visible", "全选当前");
   selectVisible.type = "button";
+  const resetSelected = node("button", "ilmt-library-reset-selected", "重新复习所选");
+  resetSelected.type = "button";
+  resetSelected.disabled = true;
+  resetSelected.title = "先勾选已毕业的词";
   const copySelected = node("button", "ilmt-library-copy-selected", "复制所选");
   copySelected.type = "button";
   const exportSelected = (["csv", "json"] as const).map((format) => {
@@ -249,13 +253,18 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   selectionBar.append(
     selectionCount,
     selectVisible,
+    resetSelected,
     copySelected,
     ...exportSelected,
     bulkDelete,
     bulkClear,
     bulkErrorEl,
   );
+  const selectionStatus = node("p", "ilmt-library-selection-status");
+  selectionStatus.setAttribute("role", "status");
+  selectionStatus.hidden = true;
   selectVisible.addEventListener("click", () => selectAllVisible());
+  resetSelected.addEventListener("click", () => void resetSelectedWords());
   copySelected.addEventListener("click", () => void copySelectedWords());
   bulkDelete.addEventListener("click", () => void removeSelected());
   bulkClear.addEventListener("click", () => clearSelection());
@@ -411,7 +420,17 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
   });
   exports.append(importButton, importInput);
   toolbar.append(filters, search, sort, langSelect, sourceSelect, exports);
-  element.append(toolbar, selectionBar, copyStatus, importStatus, stats, goalBox, undoBar, list);
+  element.append(
+    toolbar,
+    selectionBar,
+    selectionStatus,
+    copyStatus,
+    importStatus,
+    stats,
+    goalBox,
+    undoBar,
+    list,
+  );
 
   function renderUndo(): void {
     undoBar.replaceChildren();
@@ -478,6 +497,39 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     }).filter((word) => selectedIds.has(word.id));
   }
 
+  function setSelectionStatus(text: string): void {
+    selectionStatus.textContent = text;
+    selectionStatus.hidden = text.length === 0;
+  }
+
+  /** Put the mastered words among the selection back into the review queue. */
+  async function resetSelectedWords(): Promise<void> {
+    if (mutatingId || !all) return;
+    const words = selectedWords().filter((word) => word.status === "mastered");
+    if (words.length === 0) return;
+    mutatingId = "__reset__";
+    clearError();
+    bulkError = "";
+    setSelectionStatus("");
+    renderList();
+    let done = 0;
+    let failed = false;
+    for (const word of words) {
+      const next = await options.resetWord(word.id);
+      if (!next) {
+        failed = true;
+        break;
+      }
+      all = next;
+      selectedIds.delete(word.id);
+      done += 1;
+    }
+    mutatingId = null;
+    if (failed) bulkError = "有词没重置 · 再试一次";
+    if (done > 0) setSelectionStatus(`已把 ${done} 个已毕业词重新加入复习`);
+    renderList();
+  }
+
   async function copySelectedWords(): Promise<void> {
     const words = selectedWords();
     if (words.length === 0 || mutatingId) return;
@@ -507,6 +559,14 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     selectVisible.textContent = allVisible
       ? `已全选当前 ${visible.length} 个`
       : `全选当前 ${visible.length} 个`;
+    const masteredCount = selectedWords().filter((word) => word.status === "mastered").length;
+    resetSelected.disabled = masteredCount === 0 || busy;
+    resetSelected.textContent =
+      masteredCount > 1 ? `重新复习所选（${masteredCount}）` : "重新复习所选";
+    resetSelected.title =
+      masteredCount > 0
+        ? `把所选里 ${masteredCount} 个已毕业词放回复习`
+        : "先勾选已毕业的词";
     copySelected.disabled = count === 0 || busy;
     copySelected.textContent = count > 1 ? `复制所选（${count}）` : "复制所选";
     for (const button of exportSelected) {
@@ -525,6 +585,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     if (mutatingId) return;
     for (const word of visibleWords()) selectedIds.add(word.id);
     bulkError = "";
+    setSelectionStatus("");
     renderList();
   }
 
@@ -532,6 +593,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     if (mutatingId) return;
     selectedIds.clear();
     bulkError = "";
+    setSelectionStatus("");
     renderList();
   }
 
@@ -547,6 +609,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     mutatingId = "__bulk__";
     clearError();
     bulkError = "";
+    setSelectionStatus("");
     renderList();
     const removed: LearningWord[] = [];
     let failed = false;
@@ -754,6 +817,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
     deletedWords = [word];
     selectedIds.delete(word.id);
     undoError = "";
+    setSelectionStatus("");
     renderUndo();
     renderList();
   }
@@ -897,6 +961,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       if (select.checked) selectedIds.add(word.id);
       else selectedIds.delete(word.id);
       item.classList.toggle("is-selected", select.checked);
+      setSelectionStatus("");
       updateSelectionBar();
     });
     selectLabel.appendChild(select);
@@ -1041,6 +1106,7 @@ export function createLibraryView(options: LibraryViewOptions): LibraryControlle
       selectedIds.clear();
       bulkError = "";
       undoError = "";
+      setSelectionStatus("");
       clearError();
       renderUndo();
       renderList();
