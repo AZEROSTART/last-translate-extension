@@ -134,8 +134,10 @@ let providerHistory: HTMLButtonElement;
 let historyPanel: HTMLElement;
 let historyList: HTMLElement;
 let historySearch: HTMLInputElement;
+let historyClear: HTMLButtonElement;
 let historyOpen = false;
 let historyQuery = "";
+let confirmingClearHistory = false;
 let confirmingHistoryId: string | null = null;
 let assistantEl: HTMLElement | null = null;
 
@@ -360,12 +362,18 @@ function buildDom(): void {
   const historyTitle = document.createElement("span");
   historyTitle.className = "history-title";
   historyTitle.textContent = "历史会话";
+  historyClear = document.createElement("button");
+  historyClear.type = "button";
+  historyClear.className = "history-clear";
+  historyClear.textContent = "清空历史";
+  historyClear.hidden = true;
+  historyClear.addEventListener("click", () => void clearAllHistory());
   const historyClose = document.createElement("button");
   historyClose.type = "button";
   historyClose.className = "history-close";
   historyClose.textContent = "关闭";
   historyClose.addEventListener("click", () => toggleHistory(false));
-  historyHead.append(historyTitle, historyClose);
+  historyHead.append(historyTitle, historyClear, historyClose);
   historySearch = document.createElement("input");
   historySearch.type = "search";
   historySearch.className = "history-search";
@@ -971,6 +979,7 @@ function toggleHistory(open = !historyOpen): void {
   }
   historyOpen = open;
   confirmingHistoryId = null;
+  confirmingClearHistory = false;
   historyPanel.hidden = !historyOpen;
   providerHistory.setAttribute("aria-expanded", String(historyOpen));
   if (historyOpen) renderHistory();
@@ -988,6 +997,9 @@ function historyMatches(item: Session, needle: string): boolean {
 function renderHistory(): void {
   historyList.replaceChildren();
   const saved = sessions.filter((item) => item.messages.length > 0);
+  historyClear.hidden = saved.length === 0;
+  historyClear.textContent = confirmingClearHistory ? "确认清空" : "清空历史";
+  historyClear.classList.toggle("danger", confirmingClearHistory);
   const needle = historyQuery.trim().toLocaleLowerCase();
   const items = saved
     .filter((item) => !needle || historyMatches(item, needle))
@@ -1027,6 +1039,7 @@ function renderHistory(): void {
     remove.textContent = confirming ? "确认删除" : "删除";
     if (confirming) remove.classList.add("danger");
     remove.addEventListener("click", () => {
+      confirmingClearHistory = false;
       if (confirmingHistoryId !== item.id) {
         confirmingHistoryId = item.id;
         renderHistory();
@@ -1064,6 +1077,7 @@ async function deleteHistorySession(id: string): Promise<void> {
   if (streaming) return;
   sessions = sessions.filter((item) => item.id !== id);
   confirmingHistoryId = null;
+  confirmingClearHistory = false;
   try {
     await chrome.storage.local.set({ [HISTORY_KEY]: sessions });
   } catch {
@@ -1082,6 +1096,27 @@ async function deleteHistorySession(id: string): Promise<void> {
   }
   if (historyOpen) renderHistory();
   updateNewSessionButton();
+}
+
+/** Two-step wipe of the saved archive; the conversation on screen stays put. */
+async function clearAllHistory(): Promise<void> {
+  if (streaming) return;
+  confirmingHistoryId = null;
+  if (!confirmingClearHistory) {
+    confirmingClearHistory = true;
+    renderHistory();
+    return;
+  }
+  confirmingClearHistory = false;
+  sessions = [];
+  historyQuery = "";
+  historySearch.value = "";
+  try {
+    await chrome.storage.local.set({ [HISTORY_KEY]: [] });
+  } catch {
+    // The in-memory archive is already empty.
+  }
+  renderHistory();
 }
 
 // --- send / stream / abort ---

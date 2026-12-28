@@ -119,11 +119,13 @@ body {
 }
 
 .history-title {
+  margin-right: auto;
   font-size: 12px;
   font-weight: 600;
   color: var(--ilmt-text);
 }
 
+.history-clear,
 .history-close,
 .history-delete {
   appearance: none;
@@ -136,11 +138,17 @@ body {
   cursor: pointer;
 }
 
+.history-clear[hidden] {
+  display: none;
+}
+
+.history-clear:hover,
 .history-close:hover,
 .history-delete:hover {
   color: var(--ilmt-text);
 }
 
+.history-clear.danger,
 .history-delete.danger {
   color: var(--ilmt-danger);
 }

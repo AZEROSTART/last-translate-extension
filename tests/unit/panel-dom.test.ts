@@ -1653,6 +1653,52 @@ it("opens the history panel, switches conversations, and deletes after confirmat
   expect(document.querySelector<HTMLButtonElement>(".history-close")?.textContent).toBe("关闭");
 });
 
+it("clears saved conversation history only after a second confirmation click", async () => {
+  const older = {
+    id: "s_older",
+    tabId: 7,
+    pageUrl: "https://old.test/one",
+    pageTitle: "旧文章",
+    createdAt: 100,
+    messages: [{ role: "user", content: "旧问题", ts: 100 }],
+  };
+  const newer = {
+    id: "s_newer",
+    tabId: 8,
+    pageUrl: "https://old.test/two",
+    pageTitle: "新文章",
+    createdAt: 300,
+    messages: [{ role: "user", content: "新问题", ts: 400 }],
+  };
+  const { storage } = installChrome({ history: [older, newer] });
+  await boot();
+
+  const historyButton = document.querySelector(".provider-history") as HTMLButtonElement;
+  const panel = document.querySelector(".history-panel") as HTMLElement;
+  historyButton.click();
+  const clear = panel.querySelector<HTMLButtonElement>(".history-clear")!;
+  expect(clear.hidden).toBe(false);
+  expect(clear.textContent).toBe("清空历史");
+
+  clear.click();
+  expect(clear.textContent).toBe("确认清空");
+  expect(clear.classList.contains("danger")).toBe(true);
+  expect((storage._store.get("chat.history") as unknown[]).length).toBe(2);
+
+  // Closing the panel resets the armed clear button.
+  panel.querySelector<HTMLButtonElement>(".history-close")!.click();
+  historyButton.click();
+  const reopened = panel.querySelector<HTMLButtonElement>(".history-clear")!;
+  expect(reopened.textContent).toBe("清空历史");
+
+  reopened.click();
+  panel.querySelector<HTMLButtonElement>(".history-clear")!.click();
+  await flush();
+  expect(storage._store.get("chat.history")).toEqual([]);
+  expect(panel.querySelector(".history-empty")?.textContent).toBe("还没有历史会话");
+  expect(panel.querySelector<HTMLButtonElement>(".history-clear")!.hidden).toBe(true);
+});
+
 it("filters conversation history by title, URL and message content", async () => {
   const older = {
     id: "s_older",
