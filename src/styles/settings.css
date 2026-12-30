@@ -814,6 +814,17 @@
   font-size: 11.5px;
 }
 
+select.site-rule-row-mode {
+  padding: 2px 4px;
+  border: 1px solid var(--ilmt-border-soft);
+  border-radius: 6px;
+  background: var(--ilmt-input);
+  color: var(--ilmt-text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
 .site-rule-add {
   display: flex;
   flex-wrap: wrap;

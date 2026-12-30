@@ -275,11 +275,30 @@ export function createTranslationSection(ctx: SettingsContext): SectionHandle {
           }
         })();
       });
-      row.append(
-        el("span", "site-rule-row-host", host),
-        el("span", "site-rule-row-mode", rule === "auto" ? "自动" : "永不"),
-        remove,
-      );
+      const mode = el("select", "site-rule-row-mode");
+      mode.setAttribute("aria-label", `${host} 的规则`);
+      for (const [value, label] of [
+        ["auto", "自动"],
+        ["never", "永不"],
+      ] as const) {
+        const option = el("option");
+        option.value = value;
+        option.textContent = label;
+        mode.appendChild(option);
+      }
+      mode.value = rule;
+      mode.addEventListener("change", () => {
+        void (async () => {
+          const current = ctx.getSettings();
+          const nextRule = mode.value === "never" ? "never" : "auto";
+          try {
+            await ctx.savePatch({ siteRules: { ...current.siteRules, [host]: nextRule } });
+          } catch {
+            renderSiteRules(ctx.getSettings());
+          }
+        })();
+      });
+      row.append(el("span", "site-rule-row-host", host), mode, remove);
       siteRulesList.appendChild(row);
     }
     renderInherited(next);

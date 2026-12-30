@@ -829,13 +829,13 @@ describe("per-site rules", () => {
       expect((await getSettings()).siteRules["news.example.test"]).toBe("auto");
     });
     expect(document.querySelector(".site-rule-row-host")?.textContent).toBe("news.example.test");
-    expect(document.querySelector(".site-rule-row-mode")?.textContent).toBe("自动");
+    expect(document.querySelector<HTMLSelectElement>(".site-rule-row-mode")?.value).toBe("auto");
 
     selectRule("never");
     await vi.waitFor(async () => {
       expect((await getSettings()).siteRules["news.example.test"]).toBe("never");
     });
-    expect(document.querySelector(".site-rule-row-mode")?.textContent).toBe("永不");
+    expect(document.querySelector<HTMLSelectElement>(".site-rule-row-mode")?.value).toBe("never");
 
     selectRule("default");
     await vi.waitFor(async () => {
@@ -855,10 +855,9 @@ describe("per-site rules", () => {
       "a.example.test",
       "z.example.test",
     ]);
-    expect(rows.map((row) => row.querySelector(".site-rule-row-mode")?.textContent)).toEqual([
-      "自动",
-      "永不",
-    ]);
+    expect(
+      rows.map((row) => row.querySelector<HTMLSelectElement>(".site-rule-row-mode")?.value),
+    ).toEqual(["auto", "never"]);
 
     (rows[0].querySelector(".site-rule-remove") as HTMLButtonElement).click();
     await vi.waitFor(async () => {
@@ -921,7 +920,7 @@ describe("per-site rules", () => {
     expect(input.value).toBe("");
     const row = document.querySelector<HTMLElement>(".site-rule-row")!;
     expect(row.dataset.host).toBe("news.example.com");
-    expect(row.querySelector(".site-rule-row-mode")?.textContent).toBe("永不");
+    expect(row.querySelector<HTMLSelectElement>(".site-rule-row-mode")?.value).toBe("never");
 
     input.value = "*.news.example.com";
     mode.value = "auto";
@@ -933,6 +932,39 @@ describe("per-site rules", () => {
       expect(status.textContent).toBe("已更新 news.example.com：自动翻译"),
     );
     expect(document.querySelectorAll(".site-rule-row")).toHaveLength(1);
+  });
+
+  it("switches a saved rule between auto and never from the rule row itself", async () => {
+    await seed({ siteRules: { "news.example.com": "auto", "blog.example.com": "never" } });
+    await bootSettings("news.example.com");
+
+    const rows = () => [...document.querySelectorAll<HTMLElement>(".site-rule-row")];
+    const newsRow = rows().find((row) => row.dataset.host === "news.example.com")!;
+    const mode = newsRow.querySelector<HTMLSelectElement>(".site-rule-row-mode")!;
+    expect(mode.getAttribute("aria-label")).toBe("news.example.com 的规则");
+    expect(mode.value).toBe("auto");
+
+    mode.value = "never";
+    mode.dispatchEvent(new Event("change"));
+    await vi.waitFor(async () => {
+      expect((await getSettings()).siteRules["news.example.com"]).toBe("never");
+    });
+    expect(document.querySelector<HTMLSelectElement>(".site-rule-select")?.value).toBe("never");
+    expect(
+      rows()
+        .find((row) => row.dataset.host === "news.example.com")
+        ?.querySelector<HTMLSelectElement>(".site-rule-row-mode")?.value,
+    ).toBe("never");
+
+    const blogMode = rows()
+      .find((row) => row.dataset.host === "blog.example.com")!
+      .querySelector<HTMLSelectElement>(".site-rule-row-mode")!;
+    blogMode.value = "auto";
+    blogMode.dispatchEvent(new Event("change"));
+    await vi.waitFor(async () => {
+      expect((await getSettings()).siteRules["blog.example.com"]).toBe("auto");
+    });
+    expect(rows()).toHaveLength(2);
   });
 });
 
